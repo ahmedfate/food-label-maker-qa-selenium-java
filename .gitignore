@@ -1,4 +1,5 @@
 /target/
+/flm.local.properties
 /.tools/
 /.m2/
 /.auth/

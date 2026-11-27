@@ -7,7 +7,10 @@ import com.ahmedreda.flm.reporting.RunArtifacts;
 import com.ahmedreda.flm.support.BrowserFactory;
 import org.openqa.selenium.WebDriver;
 import org.testng.annotations.Test;
+import org.testng.annotations.Listeners;
+import com.ahmedreda.flm.reporting.HtmlReport;
 
+@Listeners(HtmlReport.class)
 public final class FlmTests {
     private final TestConfig config = new TestConfig();
 
@@ -20,6 +23,7 @@ public final class FlmTests {
             LoginPage login = new LoginPage(driver, config); login.open(); login.assertPublicControls();
             artifacts.step("public_controls_passed_no_login_attempted");
         } catch (RuntimeException | AssertionError e) {
+            artifacts.failStep();
             artifacts.step("public_smoke_failed"); artifacts.screenshotOnFailure(driver, "failure", true);
             throw new AssertionError("PUBLIC_SIGN_IN_SMOKE_FAILED_SEE_ACTION_TRACE");
         } finally { try { if (driver != null) driver.quit(); } catch (RuntimeException e) { artifacts.step("browser_teardown_failed"); } finally { artifacts.finish(); } }
@@ -51,6 +55,7 @@ public final class FlmTests {
             artifacts.step("verify_search_editing_and_saved_quantity_after_closing_popup");
             recipe.assertAllowedActionsAfterClosingPopup();
         } catch (RuntimeException | AssertionError e) {
+            artifacts.failStep();
             artifacts.step("authenticated_journey_failed"); artifacts.screenshotOnFailure(driver, "before-cleanup", false);
             // No original exception/cause is propagated, including authentication sendKeys failures.
             failure = new AssertionError("AUTHENTICATED_JOURNEY_FAILED_SEE_SANITIZED_ACTION_TRACE");
@@ -58,6 +63,7 @@ public final class FlmTests {
             if (safeToClean && recipe != null) {
                 try { artifacts.step("finally_remove_only_suite_ingredients_and_verify_empty_reload"); recipe.cleanup(); artifacts.step("cleanup_verified"); }
                 catch (RuntimeException | AssertionError e) {
+                    artifacts.failStep();
                     artifacts.step("cleanup_failed_recipe_requires_inspection"); artifacts.screenshotOnFailure(driver, "cleanup-failure", false);
                     AssertionError cleanup = new AssertionError("CLEANUP_FAILED_NEXT_RUN_PRECONDITION_NOT_ESTABLISHED");
                     if (failure == null) failure = cleanup; else failure.addSuppressed(cleanup);

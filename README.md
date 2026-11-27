@@ -8,6 +8,8 @@ A real Chrome run on 27 November 2026 produced **1 passed, 0 failed, 1 skipped**
 
 ## Clone and run locally
 
+For local IntelliJ runs, copy `flm.local.properties.example` to `flm.local.properties` in the project root and fill in credentials and the dedicated recipe URL privately. The real file is ignored by Git and loaded automatically from the working directory. Use plain Java properties without surrounding quotes. Environment variables override local values, and CI ignores the local file entirely. With `FLM_RUN_AUTH=true`, missing credentials or recipe configuration fail the test rather than skip it. Set the IntelliJ Run Configuration working directory to the project root.
+
 Requirements: JDK 17 or later, Google Chrome, and network access for the first Maven Wrapper/dependency/driver download. Maven and driver versions are managed by the wrapper and Selenium Manager. Dependencies are pinned in `pom.xml` (Selenium 4.54.0 and TestNG 7.11.0).
 
 Clone this public repository and open its root:
@@ -86,6 +88,10 @@ Page Objects use observed placeholders, exact button/result text, ingredient sou
 These selectors were inspected in the signed-in application, but authenticated Selenium validation remains outstanding. Deletion/confirmation behavior and popup/save timing may require adjustment after that first run. Save/reload assertions distinguish persisted values from local input values.
 
 ## Reports and artifacts
+
+The HTML report is registered on `FlmTests`, so it is generated from IntelliJ class/method runs, `testng.xml`, and Maven. Local runs attempt to open `target/flm-report/index.html` in the default browser; set process environment variable `FLM_OPEN_REPORT=false` to disable this. CI only writes the report. The console prints the report URI and step names.
+
+The report lists each selected test with PASS/FAIL/SKIP, duration, and its executed action steps. A step covers the operations until the next step begins; a caught failure marks the active step as failed. Steps following a failure may be cleanup or diagnostic actions. Skipped journeys show a reason without claiming execution. Raw authentication exceptions are not included.
 
 Each run writes `target/flm-report/index.html`, `run-summary.json` and named-action JSON under `traces/`. This is a custom chronological action log, **not** a replayable browser/protocol trace. It excludes cookies, request/response bodies and DOM dumps. Eligible failures produce screenshots after authentication and before cleanup; cleanup failures receive a separate screenshot. Login screenshots and original authentication exceptions are suppressed. Review post-login screenshots before sharing, since they can contain recipe details.
 
