@@ -9,7 +9,7 @@ public final class BusinessSteps {
             case "start_fresh_browser" -> new Description("Open a fresh Chrome browser", "Start an isolated browser without a previously saved login.");
             case "inspect_empty_public_sign_in_form" -> new Description("Check the public sign-in page", "The password field masks input and the Sign In button is enabled. No login is attempted.");
             case "public_controls_passed_no_login_attempted" -> new Description("Confirm the public page check passed", "This result covers the form controls only, not authentication.");
-            case "login_credentials_from_environment_no_login_capture" -> new Description("Sign in to the test account", "Read private local/environment settings and reach the recipe list. Login is not recorded.");
+            case "login_credentials_from_environment_no_login_capture" -> new Description("Sign in to the test account", "Read private local/environment settings and reach the recipe list. Credential entry is omitted from the recording.");
             case "open_one_reusable_owned_recipe" -> new Description("Open the dedicated test recipe", "Check the recipe name, reject a demo sample, and refuse unknown or duplicate ingredients.");
             case "recover_only_recognized_leftovers_and_verify_empty_reload" -> new Description("Prepare an empty recipe", "Remove only known test ingredients, save, reload, and confirm zero ingredients before measuring the demo limit.");
             case "add_ingredient_1_verify_quantity_and_unit" -> new Description("Add whole-grain wheat flour: 100 g", "Select the exact ingredient, save the quantity, and verify the amount and gram unit.");

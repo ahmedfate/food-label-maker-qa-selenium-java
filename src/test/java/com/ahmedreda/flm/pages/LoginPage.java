@@ -17,9 +17,14 @@ public final class LoginPage extends BasePage {
     }
     public void login() {
         try {
-            open(); visible(email).sendKeys(config.env("FLM_EMAIL")); visible(password).sendKeys(config.env("FLM_PASSWORD"));
+            open();
+            // The recording shows the empty sign-in form, then pauses throughout credential entry/submission.
+            com.ahmedreda.flm.reporting.RunArtifacts.pauseCredentialCapture();
+            visible(email).sendKeys(config.env("FLM_EMAIL")); visible(password).sendKeys(config.env("FLM_PASSWORD"));
             click(signIn);
             wait.until(ExpectedConditions.urlMatches("https://app\\.foodlabelmaker\\.com/recipes(?:[/?].*)?"));
+            wait.until(ExpectedConditions.invisibilityOfElementLocated(password));
+            com.ahmedreda.flm.reporting.RunArtifacts.resumeAfterLogin();
         } catch (RuntimeException e) {
             // Never attach the raw WebDriver exception: it may contain sendKeys input.
             throw new AssertionError("AUTHENTICATION_FAILED_NO_LOGIN_ARTIFACTS_CAPTURED");

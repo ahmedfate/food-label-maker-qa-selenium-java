@@ -3,7 +3,7 @@
 FLM_RUN_AUTH=true
 FLM_HEADLESS=false
 FLM_OPEN_REPORT=true
-# Keep recent recipe-step snapshots in memory and attach a GIF only on failure.
+# Record real browser interactions as GIF for passing and failing runs; credential entry is excluded.
 FLM_FAILURE_GIF=true
 FLM_EMAIL=
 FLM_PASSWORD=

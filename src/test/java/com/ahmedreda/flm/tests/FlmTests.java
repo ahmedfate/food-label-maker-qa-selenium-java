@@ -47,12 +47,12 @@ public final class FlmTests {
         try {
             artifacts.step("start_fresh_browser"); driver = BrowserFactory.create(config); artifacts.describeBrowser(driver);
             artifacts.step("login_credentials_from_environment_no_login_capture");
-            // Never take login screenshots or copy the password into logs, exceptions or source code.
+            // Never capture the populated login form or copy the password into logs, exceptions or source code.
             new LoginPage(driver, config).login(); artifacts.markAuthenticated();
             artifacts.step("open_one_reusable_owned_recipe");
             recipe = new RecipePage(driver, config); recipe.open(); recipe.dismissStartupPopup();
             recipe.verifyOwnedFixtureInventory(); safeToClean = true;
-            // Capture only the validated recipe. Keep step snapshots in memory; write GIF only on failure.
+            // Continue recording the validated recipe; an empty login form can be shown, but credential entry is excluded.
             artifacts.startVisualEvidence(driver);
             artifacts.step("recover_only_recognized_leftovers_and_verify_empty_reload"); recipe.cleanup();
             recipe.beginThresholdObservation();

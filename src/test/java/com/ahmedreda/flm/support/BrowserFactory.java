@@ -20,6 +20,6 @@ public final class BrowserFactory {
         WebDriver driver = new ChromeDriver(service.build(), options);
         driver.manage().timeouts().implicitlyWait(Duration.ZERO);
         driver.manage().timeouts().pageLoadTimeout(Duration.ofSeconds(45));
-        return driver;
+        return com.ahmedreda.flm.reporting.RunArtifacts.observe(driver);
     }
 }

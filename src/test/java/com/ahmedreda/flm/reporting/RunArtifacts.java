@@ -5,12 +5,19 @@ import java.nio.file.*;
 import java.time.Instant;
 import java.util.*;
 import org.openqa.selenium.*;
-import org.openqa.selenium.remote.RemoteWebDriver;
+import org.openqa.selenium.support.events.EventFiringDecorator;
+import org.openqa.selenium.support.events.WebDriverListener;
+import java.lang.reflect.Method;
 import org.testng.Reporter;
 import org.testng.ITestResult;
 
-/** Action trace and eligible visual evidence. Login, cookies, DOM and network bodies are not captured. */
+/** Action trace and eligible visual evidence. Credential entry, cookies, DOM and network bodies are not captured. */
 public final class RunArtifacts {
+    private static final ThreadLocal<RunArtifacts> ACTIVE = new ThreadLocal<>();
+    private boolean paused;
+    private WebDriver rawBrowser;
+    private long lastFrameNanos;
+    private final boolean recordingEnabled = !"false".equalsIgnoreCase(new com.ahmedreda.flm.config.TestConfig().env("FLM_FAILURE_GIF"));
     private final String test;
     private final List<String> events = new ArrayList<>();
     public record Attachment(String title, String path, String kind) {}
@@ -31,17 +38,37 @@ public final class RunArtifacts {
     private String environment = "{}";
     public RunArtifacts(String test) {
         this.test = test;
+        ACTIVE.set(this);
         ITestResult result = Reporter.getCurrentTestResult();
         if (result != null) { result.setAttribute("flm.steps", steps); result.setAttribute("flm.attachments", attachments); }
     }
     public void markAuthenticated() { authenticated = true; }
+    /** Capture actual browser states after Selenium commands, on the same thread as WebDriver. */
+    public static WebDriver observe(WebDriver raw) {
+        RunArtifacts active = ACTIVE.get();
+        if (active == null || !active.recordingEnabled) return raw;
+        active.rawBrowser = raw; active.gif.start(raw);
+        return new EventFiringDecorator<WebDriver>(new WebDriverListener() {
+            @Override public void afterAnyCall(Object target, Method method, Object[] args, Object result) {
+                if (active.paused || method.getName().equals("quit") || method.getName().equals("close")) return;
+                long now = System.nanoTime();
+                if (now - active.lastFrameNanos < 800_000_000L) return;
+                active.lastFrameNanos = now;
+                active.captureFrame(active.current == null ? "Open Chrome" : BusinessSteps.describe(active.current.name).title());
+            }
+        }).decorate(raw);
+    }
+    /** Stop screenshots BEFORE entering the email/password; resume only after successful sign-in. */
+    public static void pauseCredentialCapture() { if (ACTIVE.get() != null) ACTIVE.get().paused = true; }
+    public static void resumeAfterLogin() { if (ACTIVE.get() != null) ACTIVE.get().paused = false; }
     /** Call only after login AND recipe preflight; never record the credential form. */
     public void startVisualEvidence(WebDriver driver) {
-        if (!authenticated || "false".equalsIgnoreCase(new com.ahmedreda.flm.config.TestConfig().env("FLM_FAILURE_GIF"))) return;
-        gif.start(driver);
+        if (!authenticated || !recordingEnabled) return;
+        if (rawBrowser == null) gif.start(driver);
         captureFrame("Open the validated test recipe");
     }
     private void captureFrame(String label) {
+        if (paused || !recordingEnabled) return;
         try { gif.capture(label); }
         catch (IOException | WebDriverException e) {
             // Evidence is best effort: never replace a business assertion with a recording error.
@@ -49,7 +76,7 @@ public final class RunArtifacts {
         }
     }
     public void describeBrowser(WebDriver driver) {
-        Capabilities capabilities = ((RemoteWebDriver)driver).getCapabilities();
+        Capabilities capabilities = ((HasCapabilities)driver).getCapabilities();
         String name = capabilities.getBrowserName().replaceAll("[^a-zA-Z0-9._ -]", "");
         String version = capabilities.getBrowserVersion().replaceAll("[^a-zA-Z0-9._ -]", "");
         String platform = capabilities.getPlatformName().toString().replaceAll("[^a-zA-Z0-9._ -]", "");
@@ -88,7 +115,16 @@ public final class RunArtifacts {
     }
     public void finish() {
         completeStep();
+        // Keep the actual run replay on success too, so a user can inspect what happened without forcing a failure.
+        if (recordingEnabled && attachments.stream().noneMatch(a -> a.kind().equals("gif"))) {
+            try {
+                Path dir = Path.of("target", "flm-report", "gifs"); Files.createDirectories(dir);
+                String name = test + "-" + runId + "-browser-run.gif";
+                if (gif.write(dir.resolve(name))) attachments.add(new Attachment("Browser recording: actual test run", "gifs/" + name, "gif"));
+            } catch (IOException e) { System.out.println("[EVIDENCE] Browser recording unavailable"); }
+        }
         gif.clear();
+        ACTIVE.remove();
         try {
             Path dir = Path.of("target", "flm-report", "traces"); Files.createDirectories(dir);
             Files.writeString(dir.resolve(test + ".json"), "{\"kind\":\"sanitized-action-trace\",\"test\":\"" + test + "\",\"environment\":" + environment + ",\"events\":[" + String.join(",", events) + "]}\n");

@@ -45,7 +45,7 @@ public final class HtmlReport implements IReporter {
                 }
                 if (status.equals("FAIL")) cards.append("<p class='notice'>See the failed step and sanitized action trace. Raw exceptions are omitted to avoid exposing credentials.</p>");
                 if (r.getAttribute("flm.attachments") instanceof List<?> evidence && !evidence.isEmpty()) {
-                    cards.append("<h3>Failure evidence</h3><p>GIFs show step snapshots, not continuous video. Use Pause to inspect a frame. Login is excluded.</p>");
+                    cards.append("<h3>Browser recording and evidence</h3><p>Real browser screenshots sampled during Selenium interactions; playback uses 0.8 seconds per frame. Credential entry is omitted. The recording is available for passing runs too. Failure PNG/GIF attachments are saved before cleanup.</p>");
                     for (Object item : evidence) if (item instanceof RunArtifacts.Attachment attachment) {
                         String path = html(attachment.path());
                         cards.append("<details open><summary>").append(html(attachment.title())).append("</summary>");

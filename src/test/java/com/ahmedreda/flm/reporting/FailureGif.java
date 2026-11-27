@@ -10,10 +10,11 @@ import javax.imageio.metadata.*;
 import javax.imageio.stream.ImageOutputStream;
 import org.openqa.selenium.*;
 
-/** Bounded step snapshots, not a continuous screen/video recorder. Uses only JDK ImageIO. */
+/** Browser screenshots sampled during Selenium interactions, encoded as a playable GIF. */
 public final class FailureGif {
-    private static final int LIMIT = 24;
-    private final ArrayDeque<BufferedImage> frames = new ArrayDeque<>();
+    private static final int LIMIT = 240;
+    // PNG compression bounds memory use without retaining hundreds of uncompressed screen images.
+    private final ArrayDeque<byte[]> frames = new ArrayDeque<>();
     private WebDriver driver;
     public void start(WebDriver driver) { this.driver = driver; }
     public void capture(String caption) throws IOException {
@@ -24,7 +25,7 @@ public final class FailureGif {
         addFrame(source, caption);
     }
     // Package access also allows the encoder to be verified with synthetic frames, without an account.
-    void addFrame(BufferedImage source, String caption) {
+    void addFrame(BufferedImage source, String caption) throws IOException {
         BufferedImage frame = new BufferedImage(960, 720, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = frame.createGraphics();
         try {
@@ -36,10 +37,12 @@ public final class FailureGif {
             g.setColor(Color.WHITE); g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 15));
             g.drawString(caption.length() > 105 ? caption.substring(0, 102) + "..." : caption, 16, 26);
             g.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 12));
-            g.drawString("Step snapshots - last " + LIMIT + " frames at most - not continuous video", 16, 47);
+            g.drawString("Real browser screenshots - sampled during Selenium actions - credential entry omitted", 16, 47);
         } finally { g.dispose(); }
         if (frames.size() == LIMIT) frames.removeFirst();
-        frames.addLast(frame);
+        ByteArrayOutputStream encoded = new ByteArrayOutputStream();
+        ImageIO.write(frame, "png", encoded);
+        frames.addLast(encoded.toByteArray());
     }
     public boolean write(Path file) throws IOException {
         if (frames.isEmpty()) return false;
@@ -47,13 +50,14 @@ public final class FailureGif {
         try (ImageOutputStream output = ImageIO.createImageOutputStream(file.toFile())) {
             writer.setOutput(output); writer.prepareWriteSequence(null);
             boolean first = true;
-            for (BufferedImage frame : frames) {
+            for (byte[] png : frames) {
+                BufferedImage frame = ImageIO.read(new ByteArrayInputStream(png));
                 IIOMetadata metadata = writer.getDefaultImageMetadata(ImageTypeSpecifier.createFromRenderedImage(frame), null);
                 String format = metadata.getNativeMetadataFormatName();
                 IIOMetadataNode root = (IIOMetadataNode) metadata.getAsTree(format);
                 IIOMetadataNode control = child(root, "GraphicControlExtension");
                 control.setAttribute("disposalMethod", "none"); control.setAttribute("userInputFlag", "FALSE");
-                control.setAttribute("transparentColorFlag", "FALSE"); control.setAttribute("delayTime", "120");
+                control.setAttribute("transparentColorFlag", "FALSE"); control.setAttribute("delayTime", "80");
                 control.setAttribute("transparentColorIndex", "0");
                 if (first) {
                     IIOMetadataNode loop = new IIOMetadataNode("ApplicationExtension");
