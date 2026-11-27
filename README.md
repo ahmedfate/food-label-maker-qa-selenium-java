@@ -4,7 +4,7 @@ QA assessment automation by Ahmed Mohamed Reda. Selenium Java matches my practic
 
 ## Execution status
 
-A real Chrome run on 27 November 2026 produced **1 passed, 0 failed, 1 skipped**. The passing test checks the public sign-in controls without submitting credentials. The authenticated journey was skipped because supported direct-login credentials were unavailable. **Scenarios 1–6 and cleanup are implemented but have not passed an authenticated Selenium run.** Compilation and earlier manual exploration do not establish that coverage. Optional scenario 7 is deferred.
+A real headless Chrome 158 run on 27 November 2026 produced **2 passed, 0 failed, 0 skipped** using JDK 21 with source compiled for Java 17. It validated the public sign-in controls and authenticated scenarios 1–6: direct login, fixture cleanup, three ingredient additions, the demo popup threshold, persisted quantity editing, and final cleanup verified after reload. The HTML report was generated. This establishes one complete authenticated run; two consecutive complete authenticated runs and GitHub CI remain outstanding. Optional scenario 7 is deferred.
 
 ## Clone and run locally
 
@@ -85,7 +85,7 @@ Only an empty recipe or recognized suite fixture IDs without duplicates passes p
 
 Page Objects use observed placeholders, exact button/result text, ingredient source IDs, row-scoped amount-input IDs, `.selected-unit` and row action menus. There are no generated `data-v-*` selectors, screen coordinates, implicit waits or `Thread.sleep` calls. `WebDriverWait` polls visible/readiness/save conditions. A configurable three-second negative observation window checks that the popup stays absent after the first two additions; it cannot prove absence indefinitely.
 
-These selectors were inspected in the signed-in application, but authenticated Selenium validation remains outstanding. Deletion/confirmation behavior and popup/save timing may require adjustment after that first run. Save/reload assertions distinguish persisted values from local input values.
+The authenticated Selenium run validated these selectors, deletion, popup timing, and save/reload assertions. Ingredient search retains hidden dropdown copies for older rows; result selection filters for one visible, enabled exact match and rejects multiple visible matches. Save/reload assertions distinguish persisted values from local input values.
 
 ## Reports and artifacts
 
@@ -103,9 +103,9 @@ Generated `target/`, local caches, `.env` and authentication files are ignored b
 
 ## Remaining validation / more time
 
-1. Run supported direct login, validate/fix scenarios 1–6 and the live cleanup/save sequence.
+1. Repeat the complete authenticated journey to extend the single-run validation evidence.
 2. Demonstrate two consecutive runs that both start and finish with an empty dedicated recipe.
 3. Add optional allergen map/market checks with reviewed expected tokens.
 4. Add richer sanitized debugging only after verifying that session data cannot reach shared artifacts.
 
-AI assisted implementation and documentation. I must review, execute and own the delivered behavior; unexecuted flows are explicitly identified above.
+AI assisted implementation and documentation. I must review, execute and own the delivered behavior; the completed authenticated run and remaining validation limits are identified above.

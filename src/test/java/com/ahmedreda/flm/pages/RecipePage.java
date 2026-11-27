@@ -85,7 +85,14 @@ public final class RecipePage extends BasePage {
             .orElseThrow(() -> new AssertionError("EMPTY_ADD_INGREDIENT_SEARCH_NOT_AVAILABLE"));
         search.sendKeys(item.query());
         By exactResult = By.xpath("//a[@role='button' and normalize-space(.)=" + literal(item.code() + " " + item.name()) + "]");
-        click(exactResult);
+        // Each ingredient row retains a search dropdown in the DOM. Ignore hidden copies.
+        WebElement result = wait.until(d -> {
+            List<WebElement> matches = d.findElements(exactResult).stream()
+                .filter(WebElement::isDisplayed).filter(WebElement::isEnabled).toList();
+            if (matches.size() > 1) throw new AssertionError("AMBIGUOUS_VISIBLE_INGREDIENT_RESULT");
+            return matches.isEmpty() ? null : matches.get(0);
+        });
+        result.click();
         wait.until(d -> ingredientCount() == expectedCount);
         boolean third = expectedCount == 3;
         if (third) handlePopupAtThree();
