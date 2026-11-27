@@ -1,0 +1,21 @@
+<!-- Edit report appearance here. Java replaces the five {{...}} placeholders. -->
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FLM test report</title><!-- Layout only: Java builds test cards and fills the summary placeholders below. -->
+<style>
+body{font:16px/1.6 system-ui;background:#f3f5f7;color:#203047;max-width:1100px;margin:40px auto;padding:0 24px}
+h1{margin-bottom:0}h2{font-size:19px;margin:0}p{color:#526177}section{background:white;border:1px solid #dce2e9;border-radius:12px;padding:24px;margin:20px 0}
+header{display:flex;justify-content:space-between;gap:16px;align-items:center}.summary{font-size:22px;padding:20px;background:#203047;color:white;border-radius:12px}
+table{border-collapse:collapse;width:100%}td,th{padding:12px;text-align:left;border-bottom:1px solid #e5e9ef}th{color:#526177;font-size:13px}
+b.PASS{color:#137447;background:#e1f6eb}b.FAIL{color:#b42318;background:#fee9e7}b.SKIP,b.INFO{color:#8a5700;background:#fff2d4}b{padding:3px 9px;border-radius:5px;font-size:13px}
+.notice{padding:12px;background:#fff8e8;border-left:3px solid #bd871b}a{color:#165da8}@media(max-width:600px){section{padding:14px}td,th{padding:8px}header{align-items:start;flex-wrap:wrap}}
+small{color:#526177}.evidence{max-width:100%;height:auto;border:1px solid #dce2e9;margin-top:12px}details{margin:16px 0}summary{cursor:pointer;font-weight:600}button{padding:6px 12px;margin-top:10px;cursor:pointer}
+</style></head><body><h1>Food Label Maker</h1><p>Selenium + TestNG &middot; Generated {{generatedAt}}</p>
+<div class="summary">{{passed}} passed &nbsp; / &nbsp; {{failed}} failed &nbsp; / &nbsp; {{skipped}} skipped</div>
+<p>A public-page pass does not validate login or the recipe journey. Each step covers the actions up to the next step; skipped tests have no executed steps.</p>
+{{testCards}}
+<p><a href="traces/">Action traces</a> &middot; Failure evidence: screenshots/ and gifs/.</p>
+<!-- These controls pause/replay an existing GIF; they do not record browser actions. -->
+<script>
+function pauseReplay(button){const img=button.parentElement.querySelector('img');if(!img.complete||!img.naturalWidth)return;const canvas=document.createElement('canvas');canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;canvas.getContext('2d').drawImage(img,0,0);try{img.src=canvas.toDataURL('image/png')}catch(e){button.textContent='Use downloaded GIF to pause'}}
+function playReplay(button){const img=button.parentElement.querySelector('img');img.src=img.dataset.src}
+</script></body></html>

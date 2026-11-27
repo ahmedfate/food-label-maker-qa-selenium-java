@@ -1,33 +1,59 @@
 package com.ahmedreda.flm.pages;
 
 import com.ahmedreda.flm.config.TestConfig;
-import org.openqa.selenium.*;
+import com.ahmedreda.flm.reporting.RunArtifacts;
+import com.ahmedreda.flm.reporting.SafeFailure;
+import org.openqa.selenium.By;
+import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.testng.Assert;
 
+/** Sign-in form only. Recipe actions belong in RecipePage. */
 public final class LoginPage extends BasePage {
-    private final By email = By.cssSelector("input[placeholder='Enter Your Email']");
-    private final By password = By.cssSelector("input[placeholder='Enter Your Password']");
-    private final By signIn = By.xpath("//button[translate(normalize-space(.),'ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz')='sign in']");
-    public LoginPage(WebDriver driver, TestConfig config) { super(driver, config); }
-    public void open() { driver.get(TestConfig.ORIGIN + "/sign-in"); visible(email); visible(password); }
-    public void assertPublicControls() {
-        Assert.assertEquals(visible(password).getAttribute("type"), "password", "PASSWORD_INPUT_TYPE");
-        Assert.assertTrue(visible(signIn).isEnabled(), "SIGN_IN_CONTROL_DISABLED");
+    // Stable user-facing placeholders identify the email and password fields.
+    private final By emailInput = By.cssSelector("input[placeholder='Enter Your Email']");
+    private final By passwordInput = By.cssSelector("input[placeholder='Enter Your Password']");
+
+    // Match Sign In regardless of letter case; never select the unrelated Subscribe button.
+    private final By signInButton = By.xpath(
+        "//button[translate(normalize-space(.),'ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz')='sign in']");
+
+    private final RunArtifacts artifacts;
+
+    public LoginPage(WebDriver driver, TestConfig config, RunArtifacts artifacts) {
+        super(driver, config);
+        this.artifacts = artifacts;
     }
+
+    public void open() {
+        driver.get(TestConfig.ORIGIN + "/sign-in");
+        waitForVisible(emailInput);
+        waitForVisible(passwordInput);
+    }
+
+    /** A public smoke check: inspect controls without entering credentials. */
+    public void assertPublicControls() {
+        Assert.assertEquals(waitForVisible(passwordInput).getAttribute("type"), "password", "PASSWORD_INPUT_TYPE");
+        Assert.assertTrue(waitForVisible(signInButton).isEnabled(), "SIGN_IN_CONTROL_DISABLED");
+    }
+
     public void login() {
         try {
             open();
-            // The recording shows the empty sign-in form, then pauses throughout credential entry/submission.
-            com.ahmedreda.flm.reporting.RunArtifacts.pauseCredentialCapture();
-            visible(email).sendKeys(config.env("FLM_EMAIL")); visible(password).sendKeys(config.env("FLM_PASSWORD"));
-            click(signIn);
+            // Recording is passed explicitly from the test, not found through global state.
+            // Pause BEFORE typing. If login fails, leave capture paused to protect the filled form.
+            artifacts.pauseCredentialCapture();
+            waitForVisible(emailInput).sendKeys(config.env("FLM_EMAIL"));
+            waitForVisible(passwordInput).sendKeys(config.env("FLM_PASSWORD"));
+            clickWhenReady(signInButton);
+
+            // URL alone can change before a SPA removes the form. Check both before recording again.
             wait.until(ExpectedConditions.urlMatches("https://app\\.foodlabelmaker\\.com/recipes(?:[/?].*)?"));
-            wait.until(ExpectedConditions.invisibilityOfElementLocated(password));
-            com.ahmedreda.flm.reporting.RunArtifacts.resumeAfterLogin();
-        } catch (RuntimeException e) {
-            // Never attach the raw WebDriver exception: it may contain sendKeys input.
-            throw new com.ahmedreda.flm.reporting.SafeFailure.SanitizedAssertion(e);
+            wait.until(ExpectedConditions.invisibilityOfElementLocated(passwordInput));
+            artifacts.resumeAfterLogin();
+        } catch (RuntimeException error) {
+            // A sendKeys exception can include its input; keep only the safe exception type/location.
+            throw new SafeFailure.SanitizedAssertion(error);
         }
     }
 }

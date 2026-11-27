@@ -1,0 +1,56 @@
+# Reading and editing the suite
+
+Start with `src/test/java/com/ahmedreda/flm/tests/FlmTests.java`. It describes the ordered business journey; Page Objects contain browser interactions and locators.
+
+## Where to make changes
+
+| Change | File |
+|---|---|
+| Business flow and step order | `tests/FlmTests.java` |
+| Foods, source IDs, search codes and quantities | `model/Ingredient.java` |
+| Post-popup edit quantity | `Ingredient.EDITED_ALMOND_AMOUNT` |
+| Recipe locators, adding, saving and cleanup | `pages/RecipePage.java` |
+| Sign-in locators and authentication | `pages/LoginPage.java` |
+| Shared waits, clicks and text replacement | `pages/BasePage.java` |
+| Environment settings and timeout defaults | `config/TestConfig.java` and `.env.example` |
+| Chrome creation and page-load strategy | `support/BrowserFactory.java` |
+| Step titles and expected outcomes | `reporting/BusinessSteps.java` |
+| Report appearance and playback controls | `src/test/resources/report-template.html` |
+| Converting TestNG results into HTML | `reporting/HtmlReport.java` |
+| Recording lifecycle, screenshots and action timeline | `reporting/RunArtifacts.java` |
+| GIF dimensions, frame limit and playback speed | Constants in `reporting/FailureGif.java` |
+| Safe error descriptions | `reporting/SafeFailure.java` |
+
+Java paths above are relative to `src/test/java/com/ahmedreda/flm/`.
+
+## Business sequence
+
+1. Open an isolated browser and sign in using process environment variables.
+2. Open the dedicated owned recipe, reject unknown/duplicate ingredient rows, and recover known leftovers.
+3. Add flour, milk and almonds; check quantities/units and prompt absence at counts one and two.
+4. Verify the exact subscription prompt at count three and close it using Continue Demo Recipe.
+5. Edit almonds, save/reload and verify the expected amounts persist.
+6. In `finally`, remove only recognized fixture ingredients and verify an empty recipe after reload.
+
+The recorder is passed explicitly to the browser and login page. Capture pauses before entering credentials and resumes only after successful login and disappearance of the password field.
+
+## Locator conventions
+
+- CSS placeholders identify user-facing inputs; `main table` scopes the recipe table.
+- A row XPath uses the ingredient source ID so quantity/delete actions target the correct food.
+- `starts-with(@id,'amount-input-')` uses the stable prefix instead of a generated full ID.
+- `normalize-space(.)` tolerates whitespace in exact search-result text.
+- Search results must be visible and enabled: older rows retain hidden dropdown copies.
+- `wait.until(...)` polls readiness; it is not a fixed sleep. `BigDecimal` treats 100 and 100.00 as equal amounts.
+
+## Preserve these safeguards
+
+Keep credentials out of source and Git. Keep inventory validation and cleanup in `finally`; cleanup failure must fail the test. Never click Subscribe or replace explicit waits with `Thread.sleep`.
+
+Quantity replacement sends selection, value and Tab in one keyboard command, avoiding a recording pause while the field is temporarily empty. `PageLoadStrategy.EAGER` waits for DOM readiness; Pages still wait for their actual controls.
+
+Keep the edited almond quantity different from its starting quantity. Changing foods or units requires checking the actual source ID/result and UI behaviour; this suite currently checks grams and does not select a different unit.
+
+Keep the five template placeholders when editing report HTML. Reload Maven in IntelliJ if it has not detected the resources directory. Run `.\scripts\run-local.ps1 -Headless -NoReport` and inspect `target/flm-report/index.html` before publishing changes.
+
+GitHub Actions remains manual-only. A local test run does not push code or run CI.

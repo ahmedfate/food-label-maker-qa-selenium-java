@@ -44,6 +44,14 @@ The recipe URL must be `https://app.foodlabelmaker.com/recipes/NUMERIC_ID/label/
 
 `FLM_RUN_AUTH=true` makes missing login/recipe settings fail rather than skip. If omitted/false locally, the authenticated journey is skipped honestly. CI always requests the complete journey. Optional browser/driver paths, headless mode, wait limits and recording controls are documented in `.env.example`.
 
+## Repository language
+
+Source code, comments and documentation in this repository are English-only. Personal explanations are kept outside the repository.
+
+## Reading and editing the code
+
+See [the editing guide](docs/EDITING.md). Business actions use named methods, loops and centralized locators. Tests explicitly pass their report/recorder to BrowserFactory and LoginPage; there is no global recorder state. The report layout lives in `src/test/resources/report-template.html`.
+
 ## Business scenario and structure
 
 Start with `tests/FlmTests.java`: comments explain the free-demo limit and cleanup. `pages/RecipePage.java` implements it; `reporting/BusinessSteps.java` supplies readable step titles and expected results. Tests run serially because the recipe is shared state.

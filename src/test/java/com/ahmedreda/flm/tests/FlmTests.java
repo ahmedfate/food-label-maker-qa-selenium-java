@@ -2,93 +2,168 @@ package com.ahmedreda.flm.tests;
 
 import com.ahmedreda.flm.config.TestConfig;
 import com.ahmedreda.flm.model.Ingredient;
-import com.ahmedreda.flm.pages.*;
+import com.ahmedreda.flm.pages.LoginPage;
+import com.ahmedreda.flm.pages.RecipePage;
+import com.ahmedreda.flm.reporting.HtmlReport;
 import com.ahmedreda.flm.reporting.RunArtifacts;
 import com.ahmedreda.flm.support.BrowserFactory;
 import org.openqa.selenium.WebDriver;
-import org.testng.annotations.Test;
 import org.testng.annotations.Listeners;
-import com.ahmedreda.flm.reporting.HtmlReport;
+import org.testng.annotations.Test;
 
-@Listeners(HtmlReport.class)
 /**
- * Business scenario: a free-demo recipe accepts one/two ingredients without a prompt;
- * adding the third shows the subscription prompt. Continue Demo must leave editing usable.
- * We reuse ONE owned recipe and remove our own ingredients at the end, even on failure.
- * Run this class or testng.xml. Private setup: process environment; results: target/flm-report/index.html.
+ * Read this class first: it tells the business story. Page Objects contain the locators.
+ * Free-demo rule: no subscription prompt at one/two foods; a prompt at three foods.
+ * Continue Demo must allow editing. Reuse one owned recipe and remove our foods afterward.
+ * Credentials come from environment variables; results go to target/flm-report/index.html.
  */
+@Listeners(HtmlReport.class)
 public final class FlmTests {
     private final TestConfig config = new TestConfig();
 
-    /** Independent smoke check: prove that the public form works, without submitting credentials. */
-    @Test public void publicSignInControls() {
+    /** Public smoke check only: inspect the form without submitting any credentials. */
+    @Test
+    public void publicSignInControls() {
         RunArtifacts artifacts = new RunArtifacts("publicSignInControls");
-        WebDriver driver = null;
+        WebDriver browser = null;
+        AssertionError failure = null;
+
         try {
-            artifacts.step("start_fresh_browser"); driver = BrowserFactory.create(config); artifacts.describeBrowser(driver);
+            artifacts.step("start_fresh_browser");
+            browser = BrowserFactory.create(config, artifacts);
+            artifacts.describeBrowser(browser);
+
             artifacts.step("inspect_empty_public_sign_in_form");
-            LoginPage login = new LoginPage(driver, config); login.open(); login.assertPublicControls();
+            LoginPage loginPage = new LoginPage(browser, config, artifacts);
+            loginPage.open();
+            loginPage.assertPublicControls();
             artifacts.step("public_controls_passed_no_login_attempted");
-        } catch (RuntimeException | AssertionError e) {
-            artifacts.recordFailure(e);
-            artifacts.step("public_smoke_failed"); artifacts.screenshotOnFailure(driver, "failure", true);
-            throw new AssertionError("PUBLIC_SIGN_IN_SMOKE_FAILED_SEE_ACTION_TRACE");
-        } finally { try { if (driver != null) driver.quit(); } catch (RuntimeException e) { artifacts.step("browser_teardown_failed"); } finally { artifacts.finish(); } }
+        } catch (RuntimeException | AssertionError error) {
+            failure = reportFailure(error, browser, artifacts, "public_smoke_failed", "failure", true);
+        } finally {
+            failure = closeBrowser(browser, artifacts, failure);
+            artifacts.finish();
+        }
+
+        if (failure != null) {
+            throw failure;
+        }
     }
 
-    @Test public void authenticatedDemoJourney() {
-        // Fail fast on missing private settings; an explicitly disabled journey is skipped honestly.
+    /** One ordered journey because the ingredient count and cleanup share the same recipe state. */
+    @Test
+    public void authenticatedDemoJourney() {
+        // An explicitly enabled journey must fail if private environment settings are missing.
         config.requireAuthenticatedRun();
         RunArtifacts artifacts = new RunArtifacts("authenticatedDemoJourney");
-        WebDriver driver = null;
+        WebDriver browser = null;
         RecipePage recipe = null;
         boolean safeToClean = false;
         AssertionError failure = null;
+
         try {
-            artifacts.step("start_fresh_browser"); driver = BrowserFactory.create(config); artifacts.describeBrowser(driver);
+            // 1. Start an isolated browser and sign in. LoginPage pauses recording while typing secrets.
+            artifacts.step("start_fresh_browser");
+            browser = BrowserFactory.create(config, artifacts);
+            artifacts.describeBrowser(browser);
             artifacts.step("login_credentials_from_environment_no_login_capture");
-            // Never capture the populated login form or copy the password into logs, exceptions or source code.
-            new LoginPage(driver, config).login(); artifacts.markAuthenticated();
+            new LoginPage(browser, config, artifacts).login();
+            artifacts.markAuthenticated();
+
+            // 2. Open the existing owned recipe. Reject unknown/duplicate foods before enabling cleanup.
             artifacts.step("open_one_reusable_owned_recipe");
-            recipe = new RecipePage(driver, config); recipe.open(); recipe.dismissStartupPopup();
-            recipe.verifyOwnedFixtureInventory(); safeToClean = true;
-            // Continue recording the validated recipe; an empty login form can be shown, but credential entry is excluded.
-            artifacts.startVisualEvidence(driver);
-            artifacts.step("recover_only_recognized_leftovers_and_verify_empty_reload"); recipe.cleanup();
+            recipe = new RecipePage(browser, config);
+            recipe.open();
+            recipe.dismissStartupPopup();
+            recipe.verifyOwnedFixtureInventory();
+            safeToClean = true;
+            artifacts.startVisualEvidence(browser);
+
+            // Remove only recognized leftovers, save/reload, then start measuring from zero foods.
+            artifacts.step("recover_only_recognized_leftovers_and_verify_empty_reload");
+            recipe.cleanup();
             recipe.beginThresholdObservation();
-            // The business limit depends on the count: flour -> 1, milk -> 2, almonds -> 3.
-            // Quantities are fixed fixtures so that saved values can be checked deterministically.
-            for (int i = 0; i < Ingredient.FIXTURES.size(); i++) {
-                artifacts.step("add_ingredient_" + (i+1) + "_verify_quantity_and_unit");
-                recipe.add(Ingredient.FIXTURES.get(i), i+1);
-                if (i < 2) { artifacts.step("assert_no_demo_popup_at_" + (i+1)); recipe.assertNoPopup(); }
-            }
+
+            // 3–4. Add exact foods/quantities and verify when the free-demo prompt becomes visible.
+            addFoodsAndCheckThreshold(recipe, artifacts);
+
+            // 5. Continue Demo is not a subscription. Editing and saved values must still work.
             artifacts.step("assert_exact_demo_popup_at_three_and_close_without_subscribing");
             recipe.assertThreeIngredientPopupAndClose();
             artifacts.step("verify_search_editing_and_saved_quantity_after_closing_popup");
-            // Closing the prompt is not enough: editing must still work AND survive a page reload.
             recipe.assertAllowedActionsAfterClosingPopup();
-        } catch (RuntimeException | AssertionError e) {
-            artifacts.recordFailure(e);
-            artifacts.step("authenticated_journey_failed"); artifacts.screenshotOnFailure(driver, "before-cleanup", false);
-            // No original exception/cause is propagated, including authentication sendKeys failures.
-            failure = new AssertionError("AUTHENTICATED_JOURNEY_FAILED_SEE_SANITIZED_ACTION_TRACE");
+        } catch (RuntimeException | AssertionError error) {
+            // Save the failure screenshot/replay BEFORE cleanup changes the page.
+            failure = reportFailure(error, browser, artifacts, "authenticated_journey_failed", "before-cleanup", false);
         } finally {
-            // Cleanup is attempted only after preflight proved every existing ingredient is ours.
-            // A cleanup failure fails the test: do not hide leftovers behind a green result.
-            if (safeToClean && recipe != null) {
-                try { artifacts.step("finally_remove_only_suite_ingredients_and_verify_empty_reload"); recipe.cleanup(); artifacts.step("cleanup_verified"); }
-                catch (RuntimeException | AssertionError e) {
-                    artifacts.recordFailure(e);
-                    artifacts.step("cleanup_failed_recipe_requires_inspection"); artifacts.screenshotOnFailure(driver, "cleanup-failure", false);
-                    AssertionError cleanup = new AssertionError("CLEANUP_FAILED_NEXT_RUN_PRECONDITION_NOT_ESTABLISHED");
-                    if (failure == null) failure = cleanup; else failure.addSuppressed(cleanup);
-                }
+            // 6. Always attempt cleanup after successful preflight, even if the business checks failed.
+            if (safeToClean) {
+                failure = cleanRecipe(recipe, browser, artifacts, failure);
             }
-            try { if (driver != null) driver.quit(); }
-            catch (RuntimeException e) { artifacts.step("browser_teardown_failed"); if (failure == null) failure = new AssertionError("BROWSER_TEARDOWN_FAILED"); }
-            finally { artifacts.finish(); }
+            failure = closeBrowser(browser, artifacts, failure);
+            artifacts.finish();
         }
-        if (failure != null) throw failure;
+
+        if (failure != null) {
+            throw failure;
+        }
+    }
+
+    private void addFoodsAndCheckThreshold(RecipePage recipe, RunArtifacts artifacts) {
+        for (int index = 0; index < Ingredient.FIXTURES.size(); index++) {
+            int count = index + 1;
+            Ingredient food = Ingredient.FIXTURES.get(index);
+            artifacts.step("add_ingredient_" + count + "_verify_quantity_and_unit");
+            recipe.add(food, count);
+            if (count < 3) {
+                artifacts.step("assert_no_demo_popup_at_" + count);
+                recipe.assertNoPopup();
+            }
+        }
+    }
+
+    /** Cleanup failure must fail the run too; preserve an earlier failure instead of hiding it. */
+    private AssertionError cleanRecipe(RecipePage recipe, WebDriver browser, RunArtifacts artifacts, AssertionError earlierFailure) {
+        try {
+            artifacts.step("finally_remove_only_suite_ingredients_and_verify_empty_reload");
+            recipe.cleanup();
+            artifacts.step("cleanup_verified");
+            return earlierFailure;
+        } catch (RuntimeException | AssertionError error) {
+            AssertionError cleanupFailure = reportFailure(
+                error, browser, artifacts, "cleanup_failed_recipe_requires_inspection", "cleanup-failure", false);
+            return keepBothFailures(earlierFailure, cleanupFailure);
+        }
+    }
+
+    private AssertionError closeBrowser(WebDriver browser, RunArtifacts artifacts, AssertionError earlierFailure) {
+        if (browser == null) {
+            return earlierFailure;
+        }
+        try {
+            browser.quit();
+            return earlierFailure;
+        } catch (RuntimeException error) {
+            artifacts.recordFailure(error);
+            artifacts.step("browser_teardown_failed");
+            return keepBothFailures(earlierFailure, new AssertionError("BROWSER_TEARDOWN_FAILED"));
+        }
+    }
+
+    /** Never rethrow the raw Selenium error: sendKeys messages may contain private input. */
+    private AssertionError reportFailure(Throwable error, WebDriver browser, RunArtifacts artifacts,
+                                         String failedStep, String screenshotName, boolean emptyPublicForm) {
+        artifacts.recordFailure(error);
+        artifacts.step(failedStep);
+        artifacts.screenshotOnFailure(browser, screenshotName, emptyPublicForm);
+        return new AssertionError("TEST_FAILED_SEE_SANITIZED_REPORT: " + failedStep);
+    }
+
+    private AssertionError keepBothFailures(AssertionError earlier, AssertionError later) {
+        if (earlier == null) {
+            return later;
+        }
+        earlier.addSuppressed(later);
+        return earlier;
     }
 }

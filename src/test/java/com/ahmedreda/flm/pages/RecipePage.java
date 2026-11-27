@@ -3,156 +3,328 @@ package com.ahmedreda.flm.pages;
 import com.ahmedreda.flm.config.TestConfig;
 import com.ahmedreda.flm.model.Ingredient;
 import java.math.BigDecimal;
-import java.util.*;
-import java.util.stream.Collectors;
-import org.openqa.selenium.*;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import org.openqa.selenium.By;
+import org.openqa.selenium.ElementClickInterceptedException;
 import org.openqa.selenium.NoSuchElementException;
+import org.openqa.selenium.TimeoutException;
+import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.WebElement;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.WebDriverWait;
 import org.testng.Assert;
 
-/** The live desktop table layout, observed on the owned FLM Reuse recipe. */
+/**
+ * Controls and checks for the desktop Recipe Builder.
+ * Public methods describe business actions. Private helpers handle repeated Selenium details.
+ * Update a locator here when the application UI changes; tests should not contain XPath/CSS.
+ */
 public final class RecipePage extends BasePage {
-    private final By table = By.cssSelector("main table");
-    private final By save = button("Save");
-    private final By popup = By.cssSelector("[role='dialog'][aria-label='Subscription modal']");
-    private final By continueDemo = button("Continue Demo Recipe");
+    // Page-ready controls: wait for both the table and the add-food input before using the recipe.
+    private final By recipeContent = By.tagName("main");
+    private final By ingredientTable = By.cssSelector("main table");
+    private final By tableRows = By.cssSelector("main table tbody tr");
+    private final By addIngredientInput = By.cssSelector("input[placeholder='Add Ingredient']");
+
+    // A food row has an ingredient edit link; blank and totals rows do not.
+    private final By ingredientLink = By.cssSelector("a[href^='/ingredients/'][href$='/edit']");
+    private final By selectedUnit = By.cssSelector(".selected-unit");
+
+    // Save applies pending recipe edits. Its disappearance is the existing page's saved-state signal.
+    private final By saveButton = buttonWithText("Save");
+
+    // Target only the subscription dialog, and close it using Continue Demo Recipe, never Subscribe.
+    private final By demoPopup = By.cssSelector("[role='dialog'][aria-label='Subscription modal']");
+    private final By continueDemoButton = buttonWithText("Continue Demo Recipe");
+
+    // The third-food prompt can arrive during quantity editing or Save. Remember a verified occurrence.
     private boolean thirdPopupObserved;
 
-    public RecipePage(WebDriver driver, TestConfig config) { super(driver, config); }
-    private By row(Ingredient item) { return By.xpath("//tr[.//a[@href='/ingredients/" + item.id() + "/edit']]"); }
-    private By quantity(Ingredient item) { return By.xpath("//tr[.//a[@href='/ingredients/" + item.id() + "/edit']]//input[starts-with(@id,'amount-input-')]"); }
-    public void open() {
-        driver.get(config.recipeUrl()); visible(table);
-        visible(By.xpath("//input[@placeholder='Add Ingredient']"));
-        wait.until(d -> d.findElement(By.tagName("main")).getText().contains(config.recipeName()));
-        Assert.assertFalse(driver.findElement(By.tagName("main")).getText().contains("[DEMO]"), "SAMPLE_RECIPE_REFUSED");
+    public RecipePage(WebDriver driver, TestConfig config) {
+        super(driver, config);
     }
-    public void reload() { driver.navigate().refresh(); visible(table); visible(By.cssSelector("input[placeholder='Add Ingredient']")); wait.until(d -> d.findElement(By.tagName("main")).getText().contains(config.recipeName())); }
-    public boolean popupVisible() { return shown(popup); }
-    public void closePopup() { click(continueDemo); wait.until(ExpectedConditions.invisibilityOfElementLocated(popup)); }
-    public void dismissStartupPopup() { if (popupVisible()) closePopup(); }
-    /** Count from zero; leftover ingredients would make the third-ingredient business rule meaningless. */
-    public void beginThresholdObservation() { thirdPopupObserved = false; Assert.assertEquals(ingredientCount(), 0, "EMPTY_RECIPE_REQUIRED_BEFORE_THRESHOLD_TEST"); }
+
+    // Dynamic locators use the source ID, so a quantity/delete action stays inside the correct food row.
+    private String rowXPath(Ingredient food) {
+        return "//tr[.//a[@href='/ingredients/" + food.id() + "/edit']]";
+    }
+
+    private By ingredientRow(Ingredient food) {
+        return By.xpath(rowXPath(food));
+    }
+
+    private By quantityInput(Ingredient food) {
+        return By.xpath(rowXPath(food) + "//input[starts-with(@id,'amount-input-')]");
+    }
+
+    private By rowMenu(Ingredient food) {
+        return By.xpath(rowXPath(food)
+            + "//td[contains(@class,'actions-cell')]//div[contains(@class,'dropdown-trigger')]");
+    }
+
+    private By deleteAction(Ingredient food) {
+        return By.xpath(rowXPath(food) + "//a[contains(@class,'delete-btn')]");
+    }
+
+    private By exactSearchResult(Ingredient food) {
+        String label = food.code() + " " + food.name();
+        return By.xpath("//a[@role='button' and normalize-space(.)=" + xpathText(label) + "]");
+    }
+
+    public void open() {
+        driver.get(config.recipeUrl());
+        waitForRecipe();
+        Assert.assertFalse(driver.findElement(recipeContent).getText().contains("[DEMO]"), "SAMPLE_RECIPE_REFUSED");
+    }
+
+    public void reload() {
+        driver.navigate().refresh();
+        waitForRecipe();
+    }
+
+    private void waitForRecipe() {
+        waitForVisible(ingredientTable);
+        waitForVisible(addIngredientInput);
+        wait.until(browser -> browser.findElement(recipeContent).getText().contains(config.recipeName()));
+    }
+
+    public boolean popupVisible() {
+        return isVisible(demoPopup);
+    }
+
+    public void closePopup() {
+        clickWhenReady(continueDemoButton);
+        wait.until(ExpectedConditions.invisibilityOfElementLocated(demoPopup));
+    }
+
+    /** A prompt already open on entry is not evidence that adding the third food caused it. */
+    public void dismissStartupPopup() {
+        if (popupVisible()) {
+            closePopup();
+        }
+    }
+
+    public void beginThresholdObservation() {
+        thirdPopupObserved = false;
+        Assert.assertEquals(ingredientCount(), 0, "EMPTY_RECIPE_REQUIRED_BEFORE_THRESHOLD_TEST");
+    }
 
     public void assertExactPopup() {
-        WebElement modal = visible(popup);
-        By headline = By.xpath(".//*[normalize-space(.)=" + literal(TestConfig.POPUP) + "]");
-        WebElement text = modal.findElements(headline).stream().filter(WebElement::isDisplayed).findFirst()
-            .orElseThrow(() -> new AssertionError("DEMO_POPUP_HEADLINE_MISMATCH"));
-        Assert.assertEquals(text.getText().strip(), TestConfig.POPUP, "DEMO_POPUP_HEADLINE_MISMATCH");
-        thirdPopupObserved = true;
-    }
-    public void assertNoPopup() {
-        // A bounded negative observation window; this polls the condition, never sleeps blindly.
-        try {
-            new WebDriverWait(driver, config.negativeWindow()).until(d -> popupVisible());
-            throw new AssertionError("DEMO_POPUP_BEFORE_THIRD_INGREDIENT");
-        } catch (TimeoutException expectedAbsence) { /* The popup stayed absent throughout the window. */ }
-    }
-    private List<WebElement> ingredientRows() {
-        return driver.findElements(By.cssSelector("main table tbody tr")).stream()
-            .filter(r -> r.isDisplayed() && !r.findElements(By.cssSelector("a[href^='/ingredients/'][href$='/edit']")).isEmpty())
-            .collect(Collectors.toList());
-    }
-    public int ingredientCount() { return ingredientRows().size(); }
-    /** Reject unknown/duplicate ingredients before any deletion. Ownership is still a user setup prerequisite. */
-    public void verifyOwnedFixtureInventory() {
-        Set<Long> allowed = Ingredient.FIXTURES.stream().map(Ingredient::id).collect(Collectors.toSet());
-        Set<Long> seen = new HashSet<>();
-        for (WebElement r : ingredientRows()) {
-            String href = r.findElement(By.cssSelector("a[href^='/ingredients/'][href$='/edit']")).getAttribute("href");
-            long id = Long.parseLong(href.replaceAll(".*/ingredients/([0-9]+)/edit$", "$1"));
-            if (!allowed.contains(id) || !seen.add(id)) throw new AssertionError("UNEXPECTED_OR_DUPLICATE_INGREDIENT_NO_AUTOMATIC_CLEANUP");
-        }
-    }
-    /** The third ingredient can open the prompt during Save; dismiss it without selecting Subscribe. */
-    private void saveChanges(boolean allowThirdPopup) {
-        wait.until(d -> shown(save) || (allowThirdPopup && popupVisible()));
-        if (allowThirdPopup && popupVisible()) { assertExactPopup(); closePopup(); }
-        if (shown(save)) {
-            try { click(save); }
-            catch (ElementClickInterceptedException e) {
-                if (!allowThirdPopup || !popupVisible()) throw e;
-                assertExactPopup(); closePopup(); click(save);
+        WebElement dialog = waitForVisible(demoPopup);
+        By headline = By.xpath(".//*[normalize-space(.)=" + xpathText(TestConfig.POPUP) + "]");
+        for (WebElement text : dialog.findElements(headline)) {
+            if (text.isDisplayed()) {
+                Assert.assertEquals(text.getText().strip(), TestConfig.POPUP, "DEMO_POPUP_HEADLINE_MISMATCH");
+                thirdPopupObserved = true;
+                return;
             }
         }
-        wait.until(ExpectedConditions.invisibilityOfElementLocated(save));
+        throw new AssertionError("DEMO_POPUP_HEADLINE_MISMATCH");
     }
-    private void handlePopupAtThree() {
-        if (popupVisible()) { assertExactPopup(); closePopup(); }
+
+    /** Observe absence over a bounded window; no Thread.sleep and no claim of indefinite absence. */
+    public void assertNoPopup() {
+        try {
+            new WebDriverWait(driver, config.negativeWindow()).until(browser -> popupVisible());
+            throw new AssertionError("DEMO_POPUP_BEFORE_THIRD_INGREDIENT");
+        } catch (TimeoutException expectedAbsence) {
+            // A timeout here means the unwanted dialog never appeared during the observation window.
+        }
     }
-    /** Search the exact food, add it once, save grams, then verify the displayed quantity/unit. */
-    public void add(Ingredient item, int expectedCount) {
-        WebElement search = driver.findElements(By.cssSelector("input[placeholder='Add Ingredient']")).stream()
-            .filter(WebElement::isDisplayed).filter(e -> e.getAttribute("value").isBlank()).findFirst()
-            .orElseThrow(() -> new AssertionError("EMPTY_ADD_INGREDIENT_SEARCH_NOT_AVAILABLE"));
-        search.sendKeys(item.query());
-        By exactResult = By.xpath("//a[@role='button' and normalize-space(.)=" + literal(item.code() + " " + item.name()) + "]");
-        // Each ingredient row retains a search dropdown in the DOM. Ignore hidden copies.
-        WebElement result = wait.until(d -> {
-            List<WebElement> matches = d.findElements(exactResult).stream()
-                .filter(WebElement::isDisplayed).filter(WebElement::isEnabled).toList();
-            if (matches.size() > 1) throw new AssertionError("AMBIGUOUS_VISIBLE_INGREDIENT_RESULT");
-            return matches.isEmpty() ? null : matches.get(0);
+
+    private List<WebElement> ingredientRows() {
+        List<WebElement> foods = new ArrayList<>();
+        for (WebElement row : driver.findElements(tableRows)) {
+            if (row.isDisplayed() && !row.findElements(ingredientLink).isEmpty()) {
+                foods.add(row);
+            }
+        }
+        return foods;
+    }
+
+    public int ingredientCount() {
+        return ingredientRows().size();
+    }
+
+    /** Refuse unknown/duplicate foods before deletion. Account ownership is still a setup prerequisite. */
+    public void verifyOwnedFixtureInventory() {
+        Set<Long> seenIds = new HashSet<>();
+        for (WebElement row : ingredientRows()) {
+            String href = row.findElement(ingredientLink).getAttribute("href");
+            long id = Long.parseLong(href.replaceAll(".*/ingredients/([0-9]+)/edit$", "$1"));
+            if (!Ingredient.isKnownFixture(id) || !seenIds.add(id)) {
+                throw new AssertionError("UNEXPECTED_OR_DUPLICATE_INGREDIENT_NO_AUTOMATIC_CLEANUP");
+            }
+        }
+    }
+
+    /** Add one exact food, set its quantity, save it, then check its amount/unit. */
+    public void add(Ingredient food, int expectedCount) {
+        findEmptySearchInput().sendKeys(food.query());
+        selectVisibleSearchResult(food);
+        wait.until(browser -> ingredientCount() == expectedCount);
+
+        boolean allowDemoPopup = expectedCount == 3;
+        if (allowDemoPopup) {
+            closeExpectedPopupIfVisible();
+        }
+        enterAmount(food, food.amount(), allowDemoPopup);
+        saveChanges(allowDemoPopup);
+        if (allowDemoPopup) {
+            closeExpectedPopupIfVisible();
+        }
+        assertLine(food, food.amount());
+    }
+
+    private WebElement findEmptySearchInput() {
+        for (WebElement input : driver.findElements(addIngredientInput)) {
+            if (input.isDisplayed() && input.getAttribute("value").isBlank()) {
+                return input;
+            }
+        }
+        throw new AssertionError("EMPTY_ADD_INGREDIENT_SEARCH_NOT_AVAILABLE");
+    }
+
+    private void selectVisibleSearchResult(Ingredient food) {
+        By resultLocator = exactSearchResult(food);
+        WebElement result = wait.until(browser -> {
+            WebElement visibleMatch = null;
+            for (WebElement candidate : browser.findElements(resultLocator)) {
+                // Previous rows retain hidden dropdowns. Never select the first DOM match blindly.
+                if (!candidate.isDisplayed() || !candidate.isEnabled()) {
+                    continue;
+                }
+                if (visibleMatch != null) {
+                    throw new AssertionError("AMBIGUOUS_VISIBLE_INGREDIENT_RESULT");
+                }
+                visibleMatch = candidate;
+            }
+            return visibleMatch; // null tells WebDriverWait to poll again.
         });
         result.click();
-        wait.until(d -> ingredientCount() == expectedCount);
-        boolean third = expectedCount == 3;
-        if (third) handlePopupAtThree();
-        try { fill(visible(quantity(item)), item.amount()); }
-        catch (ElementClickInterceptedException e) {
-            if (!third || !popupVisible()) throw e;
-            handlePopupAtThree(); fill(visible(quantity(item)), item.amount());
+    }
+
+    private void enterAmount(Ingredient food, String amount, boolean allowDemoPopup) {
+        try {
+            replaceText(waitForVisible(quantityInput(food)), amount);
+        } catch (ElementClickInterceptedException blockedClick) {
+            if (!allowDemoPopup || !popupVisible()) {
+                throw blockedClick;
+            }
+            // Retry only when the expected third-food dialog caused the obstruction.
+            closeExpectedPopupIfVisible();
+            replaceText(waitForVisible(quantityInput(food)), amount);
         }
-        saveChanges(third);
-        if (third) handlePopupAtThree();
-        assertLine(item, item.amount());
     }
-    public void assertLine(Ingredient item, String amount) {
-        wait.until(d -> {
-            try { return new BigDecimal(d.findElement(quantity(item)).getAttribute("value")).compareTo(new BigDecimal(amount)) == 0; }
-            catch (NoSuchElementException | NumberFormatException e) { return false; }
-        });
-        Assert.assertEquals(visible(row(item)).findElement(By.cssSelector(".selected-unit")).getText().strip(), item.unit(), "INGREDIENT_UNIT_MISMATCH");
+
+    private void saveChanges(boolean allowDemoPopup) {
+        wait.until(browser -> isVisible(saveButton) || (allowDemoPopup && popupVisible()));
+        if (allowDemoPopup) {
+            closeExpectedPopupIfVisible();
+        }
+        if (isVisible(saveButton)) {
+            try {
+                clickWhenReady(saveButton);
+            } catch (ElementClickInterceptedException blockedClick) {
+                if (!allowDemoPopup || !popupVisible()) {
+                    throw blockedClick;
+                }
+                closeExpectedPopupIfVisible();
+                clickWhenReady(saveButton);
+            }
+        }
+        wait.until(ExpectedConditions.invisibilityOfElementLocated(saveButton));
     }
+
+    private void closeExpectedPopupIfVisible() {
+        if (popupVisible()) {
+            assertExactPopup();
+            closePopup();
+        }
+    }
+
+    public void assertLine(Ingredient food, String expectedAmount) {
+        // Numeric comparison accepts equivalent UI formatting, such as 100 and 100.00.
+        wait.until(browser -> amountMatches(food, expectedAmount));
+        String actualUnit = waitForVisible(ingredientRow(food)).findElement(selectedUnit).getText().strip();
+        Assert.assertEquals(actualUnit, food.unit(), "INGREDIENT_UNIT_MISMATCH");
+    }
+
+    private boolean amountMatches(Ingredient food, String expectedAmount) {
+        try {
+            String actual = driver.findElement(quantityInput(food)).getAttribute("value");
+            return new BigDecimal(actual).compareTo(new BigDecimal(expectedAmount)) == 0;
+        } catch (NoSuchElementException | NumberFormatException pendingUpdate) {
+            return false;
+        }
+    }
+
     public void assertThreeIngredientPopupAndClose() {
         Assert.assertEquals(ingredientCount(), 3, "THREE_INGREDIENT_PRECONDITION");
-        if (!thirdPopupObserved) { assertExactPopup(); closePopup(); }
-        else if (popupVisible()) { assertExactPopup(); closePopup(); }
+        if (!thirdPopupObserved) {
+            assertExactPopup();
+            closePopup();
+        } else if (popupVisible()) {
+            closeExpectedPopupIfVisible();
+        }
         Assert.assertFalse(popupVisible(), "DEMO_POPUP_DID_NOT_CLOSE");
     }
-    /** Prove the demo remains editable: almonds 25 -> 26 g, save/reload, and recheck all amounts. */
+
+    /** Continue Demo must keep editing usable, and saved values must survive a reload. */
     public void assertAllowedActionsAfterClosingPopup() {
-        Ingredient almonds = Ingredient.FIXTURES.get(2);
-        Assert.assertTrue(visible(quantity(almonds)).isEnabled(), "QUANTITY_NOT_EDITABLE_AFTER_DEMO_PROMPT");
-        Assert.assertTrue(driver.findElements(By.cssSelector("input[placeholder='Add Ingredient']")).stream()
-            .anyMatch(e -> e.isDisplayed() && e.isEnabled() && e.getAttribute("value").isBlank()), "SEARCH_NOT_AVAILABLE_AFTER_DEMO_PROMPT");
-        fill(visible(quantity(almonds)), "26");
+        Assert.assertTrue(waitForVisible(quantityInput(Ingredient.ALMONDS)).isEnabled(), "QUANTITY_NOT_EDITABLE_AFTER_DEMO_PROMPT");
+        Assert.assertTrue(hasUsableSearchInput(), "SEARCH_NOT_AVAILABLE_AFTER_DEMO_PROMPT");
+
+        replaceText(waitForVisible(quantityInput(Ingredient.ALMONDS)), Ingredient.EDITED_ALMOND_AMOUNT);
         saveChanges(true);
-        handlePopupAtThree();
-        reload(); dismissStartupPopup();
-        assertLine(almonds, "26");
-        assertLine(Ingredient.FIXTURES.get(0), "100"); assertLine(Ingredient.FIXTURES.get(1), "50");
+        closeExpectedPopupIfVisible();
+        reload();
+        dismissStartupPopup();
+        assertLine(Ingredient.ALMONDS, Ingredient.EDITED_ALMOND_AMOUNT);
+        assertLine(Ingredient.WHEAT_FLOUR, Ingredient.WHEAT_FLOUR.amount());
+        assertLine(Ingredient.WHOLE_MILK, Ingredient.WHOLE_MILK.amount());
     }
-    /** Remove only recognized fixture rows; never delete the recipe or touch unknown ingredients. */
+
+    private boolean hasUsableSearchInput() {
+        for (WebElement input : driver.findElements(addIngredientInput)) {
+            if (input.isDisplayed() && input.isEnabled() && input.getAttribute("value").isBlank()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Delete only our recognized fixture rows, in reverse addition order. Never delete the recipe. */
     public void cleanup() {
         dismissStartupPopup();
         verifyOwnedFixtureInventory();
-        List<Ingredient> reverse = new ArrayList<>(Ingredient.FIXTURES);
-        Collections.reverse(reverse);
-        for (Ingredient item : reverse) {
-            if (driver.findElements(row(item)).isEmpty()) continue;
-            By menu = By.xpath("//tr[.//a[@href='/ingredients/" + item.id() + "/edit']]//td[contains(@class,'actions-cell')]//div[contains(@class,'dropdown-trigger')]");
-            try { click(menu); }
-            catch (ElementClickInterceptedException e) { if (!popupVisible()) throw e; closePopup(); click(menu); }
-            By delete = By.xpath("//tr[.//a[@href='/ingredients/" + item.id() + "/edit']]//a[contains(@class,'delete-btn')]");
-            click(delete);
-            wait.until(d -> d.findElements(row(item)).isEmpty());
-            saveChanges(true);
-            dismissStartupPopup();
+        for (int index = Ingredient.FIXTURES.size() - 1; index >= 0; index--) {
+            removeIfPresent(Ingredient.FIXTURES.get(index));
         }
-        reload(); dismissStartupPopup();
-        wait.until(d -> ingredientCount() == 0);
+        reload();
+        dismissStartupPopup();
+        wait.until(browser -> ingredientCount() == 0);
+    }
+
+    private void removeIfPresent(Ingredient food) {
+        if (driver.findElements(ingredientRow(food)).isEmpty()) {
+            return;
+        }
+        try {
+            clickWhenReady(rowMenu(food));
+        } catch (ElementClickInterceptedException blockedClick) {
+            if (!popupVisible()) {
+                throw blockedClick;
+            }
+            closePopup();
+            clickWhenReady(rowMenu(food));
+        }
+        clickWhenReady(deleteAction(food));
+        wait.until(browser -> browser.findElements(ingredientRow(food)).isEmpty());
+        saveChanges(true);
+        dismissStartupPopup();
     }
 }
