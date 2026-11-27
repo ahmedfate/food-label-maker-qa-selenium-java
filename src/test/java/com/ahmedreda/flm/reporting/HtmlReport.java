@@ -24,13 +24,16 @@ public final class HtmlReport implements IReporter {
             for (ITestResult r : results) {
                 String status = r.getStatus() == ITestResult.SUCCESS ? "PASS" : r.getStatus() == ITestResult.SKIP ? "SKIP" : "FAIL";
                 if (status.equals("PASS")) passed++; else if (status.equals("SKIP")) skipped++; else failed++;
-                String scope = r.getMethod().getMethodName().equals("publicSignInControls") ? "Public page only; no login attempted" : "Authenticated recipe journey";
-                cards.append("<section><header><h2>").append(html(r.getMethod().getMethodName())).append("</h2><b class='").append(status).append("'>").append(status).append("</b></header><p>").append(scope).append(" &middot; ").append(Math.max(0, r.getEndMillis()-r.getStartMillis())).append(" ms</p>");
+                boolean publicTest = r.getMethod().getMethodName().equals("publicSignInControls");
+                String scope = publicTest ? "Public page only; no login attempted" : "Authenticated recipe journey";
+                String title = publicTest ? "Public sign-in form is ready" : r.getMethod().getMethodName().equals("authenticatedDemoJourney") ? "Free-demo recipe: ingredient limit, editing and cleanup" : r.getMethod().getMethodName();
+                cards.append("<section><header><h2>").append(html(title)).append("</h2><b class='").append(status).append("'>").append(status).append("</b></header><p>").append(scope).append(" &middot; ").append(Math.max(0, r.getEndMillis()-r.getStartMillis())).append(" ms</p>");
                 Object recorded = r.getAttribute("flm.steps");
                 if (recorded instanceof List<?> steps && !steps.isEmpty()) {
                     cards.append("<table><thead><tr><th>Step</th><th>Result</th><th>Duration</th></tr></thead><tbody>");
                     for (Object item : steps) if (item instanceof RunArtifacts.Step step) {
-                        cards.append("<tr><td>").append(html(step.name.replace('_', ' '))).append("</td><td><b class='").append(step.status).append("'>").append(step.status).append("</b></td><td>").append(step.durationMs).append(" ms</td></tr>");
+                        BusinessSteps.Description description = BusinessSteps.describe(step.name);
+                        cards.append("<tr><td><strong>").append(html(description.title())).append("</strong><br><small>").append(html(description.expected())).append("</small></td><td><b class='").append(step.status).append("'>").append(step.status).append("</b></td><td>").append(step.durationMs).append(" ms</td></tr>");
                     }
                     cards.append("</tbody></table>");
                 } else {
@@ -41,6 +44,15 @@ public final class HtmlReport implements IReporter {
                     cards.append("<p class='notice'>").append(reason).append("</p>");
                 }
                 if (status.equals("FAIL")) cards.append("<p class='notice'>See the failed step and sanitized action trace. Raw exceptions are omitted to avoid exposing credentials.</p>");
+                if (r.getAttribute("flm.attachments") instanceof List<?> evidence && !evidence.isEmpty()) {
+                    cards.append("<h3>Failure evidence</h3><p>GIFs show step snapshots, not continuous video. Use Pause to inspect a frame. Login is excluded.</p>");
+                    for (Object item : evidence) if (item instanceof RunArtifacts.Attachment attachment) {
+                        String path = html(attachment.path());
+                        cards.append("<details open><summary>").append(html(attachment.title())).append("</summary>");
+                        if (attachment.kind().equals("gif")) cards.append("<button type='button' onclick='pauseReplay(this)'>Pause</button> <button type='button' onclick='playReplay(this)'>Replay</button>");
+                        cards.append(" <a href='").append(path).append("' download>Download</a><br><img class='evidence' src='").append(path).append("' data-src='").append(path).append("' alt='").append(html(attachment.title())).append("'></details>");
+                    }
+                } else if (status.equals("FAIL")) cards.append("<p>No visual evidence was available. Login capture is excluded; a closed browser can also prevent screenshots.</p>");
                 cards.append("</section>");
             }
         }
@@ -56,11 +68,16 @@ public final class HtmlReport implements IReporter {
                 table{border-collapse:collapse;width:100%%}td,th{padding:12px;text-align:left;border-bottom:1px solid #e5e9ef}th{color:#526177;font-size:13px}
                 b.PASS{color:#137447;background:#e1f6eb}b.FAIL{color:#b42318;background:#fee9e7}b.SKIP,b.INFO{color:#8a5700;background:#fff2d4}b{padding:3px 9px;border-radius:5px;font-size:13px}
                 .notice{padding:12px;background:#fff8e8;border-left:3px solid #bd871b}a{color:#165da8}@media(max-width:600px){section{padding:14px}td,th{padding:8px}header{align-items:start;flex-wrap:wrap}}
+                small{color:#526177}.evidence{max-width:100%%;height:auto;border:1px solid #dce2e9;margin-top:12px}details{margin:16px 0}summary{cursor:pointer;font-weight:600}button{padding:6px 12px;margin-top:10px;cursor:pointer}
                 </style></head><body><h1>Food Label Maker</h1><p>Selenium + TestNG &middot; Generated %s</p>
                 <div class="summary">%d passed &nbsp; / &nbsp; %d failed &nbsp; / &nbsp; %d skipped</div>
                 <p>A public-page pass does not validate login or the recipe journey. Each step covers the actions up to the next step; skipped tests have no executed steps.</p>
                 %s
-                <p><a href="traces/">Action traces</a> &middot; Eligible failure screenshots are saved under screenshots/.</p></body></html>
+                <p><a href="traces/">Action traces</a> &middot; Failure evidence: screenshots/ and gifs/.</p>
+                <script>
+                function pauseReplay(button){const img=button.parentElement.querySelector('img');if(!img.complete||!img.naturalWidth)return;const canvas=document.createElement('canvas');canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;canvas.getContext('2d').drawImage(img,0,0);try{img.src=canvas.toDataURL('image/png')}catch(e){button.textContent='Use downloaded GIF to pause'}}
+                function playReplay(button){const img=button.parentElement.querySelector('img');img.src=img.dataset.src}
+                </script></body></html>
                 """.formatted(Instant.now(), passed, failed, skipped, cards);
             Files.writeString(report, page);
             Files.writeString(dir.resolve("run-summary.json"), "{\"framework\":\"Selenium WebDriver with Java + TestNG\",\"passed\":" + passed + ",\"failed\":" + failed + ",\"skipped\":" + skipped + "}\n");

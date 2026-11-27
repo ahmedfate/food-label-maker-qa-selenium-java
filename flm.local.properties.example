@@ -3,6 +3,8 @@
 FLM_RUN_AUTH=true
 FLM_HEADLESS=false
 FLM_OPEN_REPORT=true
+# Keep recent recipe-step snapshots in memory and attach a GIF only on failure.
+FLM_FAILURE_GIF=true
 FLM_EMAIL=
 FLM_PASSWORD=
 FLM_RECIPE_URL=https://app.foodlabelmaker.com/recipes/YOUR_RECIPE_ID/label/builder

@@ -89,6 +89,12 @@ The authenticated Selenium run validated these selectors, deletion, popup timing
 
 ## Reports and artifacts
 
+Steps use business titles and expected outcomes in the console/HTML report; `FlmTests` explains why the demo limit, persistence check and cleanup exist. Start reading there, then follow `RecipePage` for the browser implementation.
+
+On an eligible failure, the report embeds a PNG screenshot and an animated GIF of up to 24 recent step-boundary snapshots (1.2 seconds per frame). GIF collection begins only after successful login and recipe preflight; no credential form is recorded. Frames stay in bounded memory and are discarded on success. The failure GIF is saved before cleanup, and a cleanup failure gets its own attachment. These are step snapshots, not continuous video or a DOM/network replay. Set `FLM_FAILURE_GIF=false` to disable GIF collection. Screenshot/encoding failures do not replace the test's business failure. Filenames identify the current run so old evidence is not attached to a new result.
+
+Expand **Failure evidence** in the report to view/download PNG/GIF attachments. Pause/Replay controls are provided; browsers that restrict canvas access for local files can still open/download the GIF. Generated evidence stays under ignored `target/flm-report/`; it can include test recipe data and should be reviewed before sharing. This is the project's standalone HTML report, not an Allure/SHAFT installation. No extra video encoder or report CLI is required.
+
 The HTML report is registered on `FlmTests`, so it is generated from IntelliJ class/method runs, `testng.xml`, and Maven. Local runs attempt to open `target/flm-report/index.html` in the default browser; set process environment variable `FLM_OPEN_REPORT=false` to disable this. CI only writes the report. The console prints the report URI and step names.
 
 The report lists each selected test with PASS/FAIL/SKIP, duration, and its executed action steps. A step covers the operations until the next step begins; a caught failure marks the active step as failed. Steps following a failure may be cleanup or diagnostic actions. Skipped journeys show a reason without claiming execution. Raw authentication exceptions are not included.

@@ -32,6 +32,7 @@ public final class RecipePage extends BasePage {
     public boolean popupVisible() { return shown(popup); }
     public void closePopup() { click(continueDemo); wait.until(ExpectedConditions.invisibilityOfElementLocated(popup)); }
     public void dismissStartupPopup() { if (popupVisible()) closePopup(); }
+    /** Count from zero; leftover ingredients would make the third-ingredient business rule meaningless. */
     public void beginThresholdObservation() { thirdPopupObserved = false; Assert.assertEquals(ingredientCount(), 0, "EMPTY_RECIPE_REQUIRED_BEFORE_THRESHOLD_TEST"); }
 
     public void assertExactPopup() {
@@ -55,6 +56,7 @@ public final class RecipePage extends BasePage {
             .collect(Collectors.toList());
     }
     public int ingredientCount() { return ingredientRows().size(); }
+    /** Reject unknown/duplicate ingredients before any deletion. Ownership is still a user setup prerequisite. */
     public void verifyOwnedFixtureInventory() {
         Set<Long> allowed = Ingredient.FIXTURES.stream().map(Ingredient::id).collect(Collectors.toSet());
         Set<Long> seen = new HashSet<>();
@@ -64,6 +66,7 @@ public final class RecipePage extends BasePage {
             if (!allowed.contains(id) || !seen.add(id)) throw new AssertionError("UNEXPECTED_OR_DUPLICATE_INGREDIENT_NO_AUTOMATIC_CLEANUP");
         }
     }
+    /** The third ingredient can open the prompt during Save; dismiss it without selecting Subscribe. */
     private void saveChanges(boolean allowThirdPopup) {
         wait.until(d -> shown(save) || (allowThirdPopup && popupVisible()));
         if (allowThirdPopup && popupVisible()) { assertExactPopup(); closePopup(); }
@@ -79,6 +82,7 @@ public final class RecipePage extends BasePage {
     private void handlePopupAtThree() {
         if (popupVisible()) { assertExactPopup(); closePopup(); }
     }
+    /** Search the exact food, add it once, save grams, then verify the displayed quantity/unit. */
     public void add(Ingredient item, int expectedCount) {
         WebElement search = driver.findElements(By.cssSelector("input[placeholder='Add Ingredient']")).stream()
             .filter(WebElement::isDisplayed).filter(e -> e.getAttribute("value").isBlank()).findFirst()
@@ -118,6 +122,7 @@ public final class RecipePage extends BasePage {
         else if (popupVisible()) { assertExactPopup(); closePopup(); }
         Assert.assertFalse(popupVisible(), "DEMO_POPUP_DID_NOT_CLOSE");
     }
+    /** Prove the demo remains editable: almonds 25 -> 26 g, save/reload, and recheck all amounts. */
     public void assertAllowedActionsAfterClosingPopup() {
         Ingredient almonds = Ingredient.FIXTURES.get(2);
         Assert.assertTrue(visible(quantity(almonds)).isEnabled(), "QUANTITY_NOT_EDITABLE_AFTER_DEMO_PROMPT");
@@ -130,6 +135,7 @@ public final class RecipePage extends BasePage {
         assertLine(almonds, "26");
         assertLine(Ingredient.FIXTURES.get(0), "100"); assertLine(Ingredient.FIXTURES.get(1), "50");
     }
+    /** Remove only recognized fixture rows; never delete the recipe or touch unknown ingredients. */
     public void cleanup() {
         dismissStartupPopup();
         verifyOwnedFixtureInventory();
