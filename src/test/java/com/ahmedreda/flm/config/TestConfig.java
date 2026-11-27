@@ -2,34 +2,17 @@ package com.ahmedreda.flm.config;
 
 import java.net.URI;
 import java.time.Duration;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.charset.StandardCharsets;
-import java.io.IOException;
-import java.util.Properties;
 import org.testng.SkipException;
 
 public final class TestConfig {
-    private final Properties local = loadLocalSettings();
-    private static Properties loadLocalSettings() {
-        Properties settings = new Properties();
-        // CI uses its configured environment only. Local credentials never belong in source control.
-        if ("true".equalsIgnoreCase(System.getenv("CI"))) return settings;
-        Path file = Path.of("flm.local.properties");
-        if (Files.exists(file)) {
-            try (var reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) { settings.load(reader); }
-            catch (IOException | IllegalArgumentException e) { throw new AssertionError("LOCAL_SETTINGS_READ_FAILED"); }
-        }
-        return settings;
-    }
+    // The assessment requires credentials in the process environment, never in repository files.
     public static final String ORIGIN = "https://app.foodlabelmaker.com";
     public static final String POPUP = "You are using the free demo version, Subscribe to unlock your recipe and create many more!";
     public Duration timeout() { return Duration.ofSeconds(number("FLM_TIMEOUT_SECONDS", 20)); }
     public Duration negativeWindow() { return Duration.ofSeconds(number("FLM_NEGATIVE_WINDOW_SECONDS", 3)); }
     public boolean headless() { return !"false".equalsIgnoreCase(env("FLM_HEADLESS")); }
     public String env(String key) {
-        String value = System.getenv(key);
-        return value != null ? value : local.getProperty(key, "");
+        return System.getenv().getOrDefault(key, "");
     }
     public String recipeName() { return env("FLM_RECIPE_NAME").isBlank() ? "FLM Reuse" : env("FLM_RECIPE_NAME").strip(); }
     private int number(String key, int fallback) {

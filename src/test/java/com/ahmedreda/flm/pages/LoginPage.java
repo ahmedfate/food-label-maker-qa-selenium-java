@@ -27,7 +27,7 @@ public final class LoginPage extends BasePage {
             com.ahmedreda.flm.reporting.RunArtifacts.resumeAfterLogin();
         } catch (RuntimeException e) {
             // Never attach the raw WebDriver exception: it may contain sendKeys input.
-            throw new AssertionError("AUTHENTICATION_FAILED_NO_LOGIN_ARTIFACTS_CAPTURED");
+            throw new com.ahmedreda.flm.reporting.SafeFailure.SanitizedAssertion(e);
         }
     }
 }

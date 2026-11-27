@@ -97,6 +97,14 @@ public final class RunArtifacts {
     public void failStep() {
         if (current != null && current.status.equals("RUNNING")) current.end("FAIL");
     }
+    public void recordFailure(Throwable error) {
+        failStep();
+        String safe = SafeFailure.describe(error);
+        ITestResult result = Reporter.getCurrentTestResult();
+        if (result != null) result.setAttribute("flm.failure", safe);
+        events.add("{\"at\":\"" + Instant.now() + "\",\"failure\":\"" + safe + "\"}");
+        System.out.println("[FAILURE] " + safe);
+    }
     public void screenshotOnFailure(WebDriver driver, String fixedSuffix, boolean publicEmptyForm) {
         if (driver == null || (!authenticated && !publicEmptyForm)) return;
         try {

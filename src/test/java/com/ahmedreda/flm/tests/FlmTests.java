@@ -15,7 +15,7 @@ import com.ahmedreda.flm.reporting.HtmlReport;
  * Business scenario: a free-demo recipe accepts one/two ingredients without a prompt;
  * adding the third shows the subscription prompt. Continue Demo must leave editing usable.
  * We reuse ONE owned recipe and remove our own ingredients at the end, even on failure.
- * Run this class or testng.xml. Private setup: flm.local.properties; results: target/flm-report/index.html.
+ * Run this class or testng.xml. Private setup: process environment; results: target/flm-report/index.html.
  */
 public final class FlmTests {
     private final TestConfig config = new TestConfig();
@@ -30,7 +30,7 @@ public final class FlmTests {
             LoginPage login = new LoginPage(driver, config); login.open(); login.assertPublicControls();
             artifacts.step("public_controls_passed_no_login_attempted");
         } catch (RuntimeException | AssertionError e) {
-            artifacts.failStep();
+            artifacts.recordFailure(e);
             artifacts.step("public_smoke_failed"); artifacts.screenshotOnFailure(driver, "failure", true);
             throw new AssertionError("PUBLIC_SIGN_IN_SMOKE_FAILED_SEE_ACTION_TRACE");
         } finally { try { if (driver != null) driver.quit(); } catch (RuntimeException e) { artifacts.step("browser_teardown_failed"); } finally { artifacts.finish(); } }
@@ -69,7 +69,7 @@ public final class FlmTests {
             // Closing the prompt is not enough: editing must still work AND survive a page reload.
             recipe.assertAllowedActionsAfterClosingPopup();
         } catch (RuntimeException | AssertionError e) {
-            artifacts.failStep();
+            artifacts.recordFailure(e);
             artifacts.step("authenticated_journey_failed"); artifacts.screenshotOnFailure(driver, "before-cleanup", false);
             // No original exception/cause is propagated, including authentication sendKeys failures.
             failure = new AssertionError("AUTHENTICATED_JOURNEY_FAILED_SEE_SANITIZED_ACTION_TRACE");
@@ -79,7 +79,7 @@ public final class FlmTests {
             if (safeToClean && recipe != null) {
                 try { artifacts.step("finally_remove_only_suite_ingredients_and_verify_empty_reload"); recipe.cleanup(); artifacts.step("cleanup_verified"); }
                 catch (RuntimeException | AssertionError e) {
-                    artifacts.failStep();
+                    artifacts.recordFailure(e);
                     artifacts.step("cleanup_failed_recipe_requires_inspection"); artifacts.screenshotOnFailure(driver, "cleanup-failure", false);
                     AssertionError cleanup = new AssertionError("CLEANUP_FAILED_NEXT_RUN_PRECONDITION_NOT_ESTABLISHED");
                     if (failure == null) failure = cleanup; else failure.addSuppressed(cleanup);

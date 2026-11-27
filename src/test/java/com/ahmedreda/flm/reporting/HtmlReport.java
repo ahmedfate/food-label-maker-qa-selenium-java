@@ -43,7 +43,10 @@ public final class HtmlReport implements IReporter {
                         : "No action steps recorded; the failure may have occurred before the browser journey started.";
                     cards.append("<p class='notice'>").append(reason).append("</p>");
                 }
-                if (status.equals("FAIL")) cards.append("<p class='notice'>See the failed step and sanitized action trace. Raw exceptions are omitted to avoid exposing credentials.</p>");
+                if (status.equals("FAIL")) {
+                    String safe = r.getAttribute("flm.failure") instanceof String detail ? detail : SafeFailure.describe(r.getThrowable());
+                    cards.append("<p class='notice'>").append(html(safe)).append(". See the failed step and evidence. Exception messages and raw causes are excluded.</p>");
+                }
                 if (r.getAttribute("flm.attachments") instanceof List<?> evidence && !evidence.isEmpty()) {
                     cards.append("<h3>Browser recording and evidence</h3><p>Real browser screenshots sampled during Selenium interactions; playback uses 0.8 seconds per frame. Credential entry is omitted. The recording is available for passing runs too. Failure PNG/GIF attachments are saved before cleanup.</p>");
                     for (Object item : evidence) if (item instanceof RunArtifacts.Attachment attachment) {
