@@ -1,0 +1,11 @@
+/target/
+/.tools/
+/.m2/
+/.auth/
+/.env
+/.env.*
+!/.env.example
+*.log
+.idea/
+*.iml
+.DS_Store

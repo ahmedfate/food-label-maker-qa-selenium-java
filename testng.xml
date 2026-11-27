@@ -1,0 +1,5 @@
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<suite name="Food Label Maker - Selenium Java" parallel="none" thread-count="1" verbose="0">
+  <listeners><listener class-name="com.ahmedreda.flm.reporting.HtmlReport"/></listeners>
+  <test name="Live demo assessment"><classes><class name="com.ahmedreda.flm.tests.FlmTests"/></classes></test>
+</suite>

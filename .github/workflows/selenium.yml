@@ -1,0 +1,38 @@
+name: FLM Selenium Java (manual only)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: flm-owned-demo-account
+  cancel-in-progress: false
+jobs:
+  selenium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CI: 'true'
+      FLM_HEADLESS: 'true'
+      FLM_RUN_AUTH: 'true'
+      FLM_EMAIL: ${{ secrets.FLM_EMAIL }}
+      FLM_PASSWORD: ${{ secrets.FLM_PASSWORD }}
+      FLM_RECIPE_URL: ${{ secrets.FLM_RECIPE_URL }}
+      FLM_RECIPE_NAME: ${{ vars.FLM_RECIPE_NAME }}
+      SE_AVOID_STATS: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Run against the owned demo account
+        run: chmod +x mvnw && ./mvnw --batch-mode --no-transfer-progress test
+      - name: Retain HTML report and sanitized failure artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: selenium-java-report
+          path: target/flm-report/
+          retention-days: 7
+          if-no-files-found: warn
