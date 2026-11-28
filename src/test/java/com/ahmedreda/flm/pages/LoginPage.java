@@ -10,8 +10,9 @@ import org.testng.Assert;
 
 /** Sign-in form only. Recipe actions belong in RecipePage. */
 public final class LoginPage extends BasePage {
-    // Stable user-facing placeholders identify the email and password fields.
+    // Email input identified by its placeholder.
     private final By emailInput = By.cssSelector("input[placeholder='Enter Your Email']");
+    // Password input identified by its placeholder.
     private final By passwordInput = By.cssSelector("input[placeholder='Enter Your Password']");
 
     // Match Sign In regardless of letter case; never select the unrelated Subscribe button.
@@ -20,11 +21,13 @@ public final class LoginPage extends BasePage {
 
     private final RunArtifacts artifacts;
 
+    /** Use the current browser, settings and report recorder. */
     public LoginPage(WebDriver driver, TestConfig config, RunArtifacts artifacts) {
         super(driver, config);
         this.artifacts = artifacts;
     }
 
+    /** Open the sign-in page and wait for the email and password fields. */
     public void open() {
         driver.get(TestConfig.ORIGIN + "/sign-in");
         waitForVisible(emailInput);
@@ -37,11 +40,10 @@ public final class LoginPage extends BasePage {
         Assert.assertTrue(waitForVisible(signInButton).isEnabled(), "SIGN_IN_CONTROL_DISABLED");
     }
 
+    /** Requires open(): sign in with the configured account and wait for the recipe list. */
     public void login() {
         try {
-            open();
-            // Recording is passed explicitly from the test, not found through global state.
-            // Pause BEFORE typing. If login fails, leave capture paused to protect the filled form.
+            // Pause capture before typing; keep it paused if sign-in fails.
             artifacts.pauseCredentialCapture();
             waitForVisible(emailInput).sendKeys(config.env("FLM_EMAIL"));
             waitForVisible(passwordInput).sendKeys(config.env("FLM_PASSWORD"));

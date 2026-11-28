@@ -37,10 +37,12 @@ public final class FailureGif {
     private final ArrayDeque<byte[]> frames = new ArrayDeque<>();
     private WebDriver browser;
 
+    /** Use this test browser as the source of future screenshots. */
     public void start(WebDriver browser) {
         this.browser = browser;
     }
 
+    /** Capture one screenshot from the browser and add the supplied caption. */
     public void capture(String caption) throws IOException {
         if (browser == null) {
             return;
@@ -53,7 +55,7 @@ public final class FailureGif {
         addFrame(screenshot, caption);
     }
 
-    /** Package access lets reporting checks verify the encoder without using a real account. */
+    /** Resize and store one frame; keep only the most recent frames when full. */
     void addFrame(BufferedImage screenshot, String caption) throws IOException {
         BufferedImage frame = labelledFrame(screenshot, caption);
         ByteArrayOutputStream png = new ByteArrayOutputStream();
@@ -64,6 +66,7 @@ public final class FailureGif {
         frames.addLast(png.toByteArray());
     }
 
+    /** Fit the screenshot below a caption without changing its aspect ratio. */
     private BufferedImage labelledFrame(BufferedImage screenshot, String caption) {
         BufferedImage frame = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_RGB);
         Graphics2D graphics = frame.createGraphics();
@@ -82,6 +85,7 @@ public final class FailureGif {
         return frame;
     }
 
+    /** Draw a short step title above the browser screenshot. */
     private void drawCaption(Graphics2D graphics, String caption) {
         graphics.setColor(new Color(32, 48, 71));
         graphics.fillRect(0, 0, WIDTH, CAPTION_HEIGHT);
@@ -95,7 +99,7 @@ public final class FailureGif {
         graphics.drawString("Real browser screenshots - sampled during Selenium actions - credential entry omitted", 16, 47);
     }
 
-    /** Return false when no safe frame exists; do not create an empty recording. */
+    /** Save the stored frames as a GIF; return false when no safe frames exist. */
     public boolean write(Path file) throws IOException {
         if (frames.isEmpty()) {
             return false;
@@ -118,6 +122,7 @@ public final class FailureGif {
         return true;
     }
 
+    /** Set the playback delay and looping information for one GIF frame. */
     private IIOMetadata frameMetadata(ImageWriter writer, BufferedImage frame, boolean firstFrame) throws IOException {
         IIOMetadata metadata = writer.getDefaultImageMetadata(ImageTypeSpecifier.createFromRenderedImage(frame), null);
         String format = metadata.getNativeMetadataFormatName();
@@ -135,7 +140,7 @@ public final class FailureGif {
         return metadata;
     }
 
-    /** This standard GIF extension means replay from the beginning indefinitely. */
+    /** Make the GIF replay from the first frame after it ends. */
     private void addLoopExtension(IIOMetadataNode root) {
         IIOMetadataNode loop = new IIOMetadataNode("ApplicationExtension");
         loop.setAttribute("applicationID", "NETSCAPE");
@@ -144,6 +149,7 @@ public final class FailureGif {
         metadataChild(root, "ApplicationExtensions").appendChild(loop);
     }
 
+    /** Return the named GIF metadata node, creating it when needed. */
     private IIOMetadataNode metadataChild(IIOMetadataNode parent, String name) {
         for (int index = 0; index < parent.getLength(); index++) {
             if (parent.item(index).getNodeName().equals(name)) {
@@ -155,6 +161,7 @@ public final class FailureGif {
         return child;
     }
 
+    /** Release the stored frames and browser reference after the report is saved. */
     public void clear() {
         frames.clear();
         browser = null;

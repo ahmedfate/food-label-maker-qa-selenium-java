@@ -15,20 +15,22 @@ public final class TestConfig {
     // Assessment wording: keep punctuation/capitalization unchanged in this exact-text check.
     public static final String POPUP = "You are using the free demo version, Subscribe to unlock your recipe and create many more!";
 
-    /** Maximum wait for a positive condition such as a visible control or saved quantity. */
+    /** Maximum wait for a control or saved value to become ready. */
     public Duration timeout() {
         return Duration.ofSeconds(number("FLM_TIMEOUT_SECONDS", 20));
     }
 
-    /** Short observation period for an unwanted prompt at ingredient counts one/two. */
+    /** How long to watch for an unwanted demo prompt at counts one and two. */
     public Duration negativeWindow() {
         return Duration.ofSeconds(number("FLM_NEGATIVE_WINDOW_SECONDS", 3));
     }
 
+    /** Return true when Chrome should run without a visible window. */
     public boolean headless() {
         return !"false".equalsIgnoreCase(env("FLM_HEADLESS"));
     }
 
+    /** Read a process setting first, then an allowed setting from the private local bundle. */
     public String env(String key) {
         String value = System.getenv(key);
         if (value != null) {
@@ -45,6 +47,7 @@ public final class TestConfig {
         return privateSettings.getProperty(key, "");
     }
 
+    /** Use the configured recipe name, or FLM Reuse when none was supplied. */
     public String recipeName() {
         String configuredName = env("FLM_RECIPE_NAME").strip();
         if (configuredName.isBlank()) {
@@ -53,6 +56,7 @@ public final class TestConfig {
         return configuredName;
     }
 
+    /** Read a wait setting in seconds and require a value between 1 and 120. */
     private int number(String key, int defaultValue) {
         String value = env(key);
         if (value.isBlank()) {
@@ -70,6 +74,7 @@ public final class TestConfig {
         }
     }
 
+    /** Before login, require an enabled journey, account credentials and a valid recipe URL. */
     public void requireAuthenticatedRun() {
         if (!"true".equalsIgnoreCase(env("FLM_RUN_AUTH"))) {
             if ("true".equalsIgnoreCase(env("CI"))) {
@@ -83,7 +88,7 @@ public final class TestConfig {
         recipeUrl();
     }
 
-    /** Refuse other sites, extra parameters and non-recipe paths before any recipe mutation. */
+    /** Require a plain HTTPS recipe-builder URL on the expected site before changing a recipe. */
     public String recipeUrl() {
         String value = env("FLM_RECIPE_URL");
         try {

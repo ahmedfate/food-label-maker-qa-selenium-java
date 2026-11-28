@@ -16,6 +16,7 @@ public abstract class BasePage {
     protected final TestConfig config;
     protected final WebDriverWait wait;
 
+    /** Use the browser and wait settings provided by the test. */
     protected BasePage(WebDriver driver, TestConfig config) {
         this.driver = driver;
         this.config = config;
@@ -26,15 +27,17 @@ public abstract class BasePage {
         wait.ignoring(StaleElementReferenceException.class);
     }
 
+    /** Wait for the supplied locator and return its visible element. */
     protected WebElement waitForVisible(By locator) {
         return wait.until(ExpectedConditions.visibilityOfElementLocated(locator));
     }
 
+    /** Wait until the supplied control can be clicked, then click it. */
     protected void clickWhenReady(By locator) {
         wait.until(ExpectedConditions.elementToBeClickable(locator)).click();
     }
 
-    /** Check all matches: the page can keep hidden copies of a control in the DOM. */
+    /** Return true if any matching element is visible; ignore hidden copies. */
     protected boolean isVisible(By locator) {
         try {
             for (WebElement element : driver.findElements(locator)) {
@@ -48,15 +51,14 @@ public abstract class BasePage {
         }
     }
 
-    /** Select the old value, type its replacement, then leave the field to trigger the page update. */
+    /** Requires an editable field: replace its value and press Tab to apply the change. */
     protected void replaceText(WebElement field, String value) {
         field.click();
-        // One Selenium command keeps the recorder from pausing between selection and replacement.
-        // Leaving the number field temporarily empty can trigger a recalculation back to zero.
+        // Send selection, value and Tab together so the page never recalculates an empty quantity.
         field.sendKeys(Keys.chord(Keys.CONTROL, "a"), value, Keys.TAB);
     }
 
-    /** Our fixed fixture labels contain no quotes; reject unsupported text instead of building broken XPath. */
+    /** Wrap a quote-free fixture label for use in an XPath locator. */
     protected static String xpathText(String text) {
         if (text.contains("'") || text.contains("\"")) {
             throw new AssertionError("UNSUPPORTED_FIXTURE_TEXT");
@@ -64,6 +66,7 @@ public abstract class BasePage {
         return "'" + text + "'";
     }
 
+    /** Find a button by its exact visible label. */
     protected static By buttonWithText(String text) {
         return By.xpath("//button[normalize-space(.)=" + xpathText(text) + "]");
     }

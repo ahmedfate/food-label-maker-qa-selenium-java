@@ -12,8 +12,10 @@ import org.openqa.selenium.chrome.ChromeOptions;
 
 /** Creates one isolated Chrome session per test. No saved personal browser profile is imported. */
 public final class BrowserFactory {
+    /** Utility class: create a browser through the static create method. */
     private BrowserFactory() {}
 
+    /** Start Chrome with the supplied settings and connect it to this test recorder. */
     public static WebDriver create(TestConfig config, RunArtifacts artifacts) {
         ChromeOptions options = new ChromeOptions();
         if (config.headless()) {

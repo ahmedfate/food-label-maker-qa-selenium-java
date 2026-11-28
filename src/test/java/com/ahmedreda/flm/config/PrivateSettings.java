@@ -30,9 +30,10 @@ public final class PrivateSettings {
     private static final int NONCE_BYTES = 12;
     private static final int KEY_BYTES = 32;
 
+    /** Utility class: use its static load method or creation command. */
     private PrivateSettings() {}
 
-    /** No folder means environment-only mode. A partial or damaged bundle must never be ignored. */
+    /** Read and decrypt the local bundle; absent folders mean environment-only setup. */
     public static Properties load(Path folder) {
         if (!Files.exists(folder)) {
             return new Properties();
@@ -76,7 +77,7 @@ public final class PrivateSettings {
         }
     }
 
-    /** Run via scripts/create-private-settings.ps1. No secret is accepted as a command-line argument. */
+    /** Create a private bundle from process settings; never accept credentials in command arguments. */
     public static void main(String[] args) {
         if (args.length != 2 || !args[0].equals("create")) {
             throw new AssertionError("USE_CREATE_PRIVATE_SETTINGS_SCRIPT");
@@ -128,6 +129,7 @@ public final class PrivateSettings {
         }
     }
 
+    /** Require email, password and recipe URL before using or creating a bundle. */
     private static void requireAccount(Properties settings) {
         for (String name : new String[] {"FLM_EMAIL", "FLM_PASSWORD", "FLM_RECIPE_URL"}) {
             if (settings.getProperty(name, "").isBlank()) {
@@ -136,6 +138,7 @@ public final class PrivateSettings {
         }
     }
 
+    /** Prepare AES-GCM with the supplied key, nonce and file-version header. */
     private static Cipher cipher(int mode, byte[] key, byte[] nonce) throws GeneralSecurityException {
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
         cipher.init(mode, new SecretKeySpec(key, "AES"), new GCMParameterSpec(128, nonce));

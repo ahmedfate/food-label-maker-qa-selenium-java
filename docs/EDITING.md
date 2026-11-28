@@ -55,3 +55,27 @@ Keep the edited almond quantity different from its starting quantity. Changing f
 Keep the five template placeholders when editing report HTML. Reload Maven in IntelliJ if it has not detected the resources directory. Run `.\scripts\run-local.ps1 -Headless -NoReport` and inspect `target/flm-report/index.html` before publishing changes.
 
 GitHub Actions remains manual-only. A local test run does not push code or run CI.
+
+## Write readable test steps
+
+Use short comments above the action they explain. A Page method comment should say what the method does and whether it needs an open page, selected food or visible dialog. Keep locators in the Page class.
+
+Code comments help someone reading the source. The report uses three explicit parts:
+
+1. `@Test(description = "...")` names the scenario.
+2. `artifacts.step("step_key")` starts a numbered report row before the action.
+3. `BusinessSteps.describe` supplies the action title and expected result.
+
+For example:
+
+```java
+// Open the sign-in page and wait for its fields.
+artifacts.step("open_sign_in_page");
+loginPage.open();
+```
+
+Start a new step before the next business action. A failed assertion marks the current step as FAIL. The ingredient loop records selection, saving and verification separately for each food. Keep expected quantities in `Ingredient.java` so the test and report use the same values.
+
+## Prepare private account settings
+
+The maintainer can run `scripts/create-private-settings.ps1` after supplying the account settings as process or Windows User environment variables. It creates the encrypted data and its separate key under `.flm-private/`, and refuses to overwrite an existing bundle. Deliver both files privately. Recipients copy that folder beside `pom.xml` and run the suite. Keep the entire folder out of Git, public ZIP files and CI artifacts.

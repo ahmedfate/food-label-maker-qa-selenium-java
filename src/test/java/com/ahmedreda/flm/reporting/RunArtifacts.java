@@ -39,10 +39,12 @@ public final class RunArtifacts {
         public String status = "RUNNING";
         public long durationMs;
 
+        /** Start timing this report step. */
         Step(String name) {
             this.name = name;
         }
 
+        /** Store the final step status and elapsed time. */
         void end(String result) {
             status = result;
             durationMs = Duration.between(started, Instant.now()).toMillis();
@@ -65,6 +67,7 @@ public final class RunArtifacts {
     private long lastFrameNanos;
     private String environment = "{}";
 
+    /** Create one step list and evidence list for this TestNG result. */
     public RunArtifacts(String testName) {
         this.testName = testName;
         if (testResult != null) {
@@ -73,7 +76,7 @@ public final class RunArtifacts {
         }
     }
 
-    /** Wrap the driver with screenshot notifications; use the ORIGINAL driver for screenshots to avoid recursion. */
+    /** Connect this browser to screenshot capture while keeping the original driver for images. */
     public WebDriver observe(WebDriver browser) {
         if (!recordingEnabled) {
             return browser;
@@ -81,6 +84,7 @@ public final class RunArtifacts {
         rawBrowser = browser;
         gif.start(browser);
         WebDriverListener listener = new WebDriverListener() {
+            /** Check whether a safe frame can be captured after a browser command. */
             @Override
             public void afterAnyCall(Object target, Method method, Object[] args, Object result) {
                 captureAfterBrowserAction(method.getName());
@@ -89,6 +93,7 @@ public final class RunArtifacts {
         return new EventFiringDecorator<WebDriver>(listener).decorate(browser);
     }
 
+    /** Sample browser actions without reading their arguments or capturing credential entry. */
     private void captureAfterBrowserAction(String methodName) {
         // Never inspect command arguments: sendKeys can contain secrets.
         if (capturePaused || methodName.equals("quit") || methodName.equals("close")) {
@@ -106,19 +111,22 @@ public final class RunArtifacts {
         captureFrame(caption);
     }
 
+    /** Pause all image capture before entering account credentials. */
     public void pauseCredentialCapture() {
         capturePaused = true;
     }
 
+    /** Resume capture after the sign-in form has disappeared. */
     public void resumeAfterLogin() {
         capturePaused = false;
     }
 
+    /** Allow authenticated-page evidence after login has succeeded. */
     public void markAuthenticated() {
         authenticated = true;
     }
 
-    /** Add a recipe-ready frame after successful login and inventory preflight. */
+    /** Capture the validated recipe after login and the ingredient inventory check. */
     public void startVisualEvidence(WebDriver browser) {
         if (!authenticated || !recordingEnabled) {
             return;
@@ -129,6 +137,7 @@ public final class RunArtifacts {
         captureFrame("Open the validated test recipe");
     }
 
+    /** Capture a safe frame when recording is enabled; missing evidence must not fail a check. */
     private void captureFrame(String caption) {
         if (capturePaused || !recordingEnabled) {
             return;
@@ -141,6 +150,7 @@ public final class RunArtifacts {
         }
     }
 
+    /** Record the browser name, version and platform without account details. */
     public void describeBrowser(WebDriver browser) {
         Capabilities capabilities = ((HasCapabilities) browser).getCapabilities();
         String name = safeEnvironmentText(capabilities.getBrowserName());
@@ -149,10 +159,12 @@ public final class RunArtifacts {
         environment = "{\"browser\":\"" + name + "\",\"version\":\"" + version + "\",\"platform\":\"" + platform + "\"}";
     }
 
+    /** Keep only safe characters in browser metadata. */
     private String safeEnvironmentText(String value) {
         return value.replaceAll("[^a-zA-Z0-9._ -]", "");
     }
 
+    /** Finish the previous action and start a named row in the console, report and timeline. */
     public void step(String name) {
         if (currentStep != null) {
             captureFrame(BusinessSteps.describe(currentStep.name).title());
@@ -169,18 +181,21 @@ public final class RunArtifacts {
         System.out.println("[STEP] " + BusinessSteps.describe(name).title());
     }
 
+    /** Mark a still-running step as passed when its actions finish. */
     private void completeCurrentStep() {
         if (currentStep != null && currentStep.status.equals("RUNNING")) {
             currentStep.end("PASS");
         }
     }
 
+    /** Mark the current action as failed before starting failure handling. */
     public void failStep() {
         if (currentStep != null && currentStep.status.equals("RUNNING")) {
             currentStep.end("FAIL");
         }
     }
 
+    /** Fail the current step and store a safe error summary. */
     public void recordFailure(Throwable error) {
         failStep();
         String safeDetails = SafeFailure.describe(error);
@@ -191,7 +206,7 @@ public final class RunArtifacts {
         System.out.println("[FAILURE] " + safeDetails);
     }
 
-    /** Called before cleanup. A populated login form is never eligible for a screenshot. */
+    /** Save failure evidence before cleanup; never capture a filled sign-in form. */
     public void screenshotOnFailure(WebDriver browser, String label, boolean emptyPublicForm) {
         if (browser == null || (!authenticated && !emptyPublicForm)) {
             return;
@@ -201,6 +216,7 @@ public final class RunArtifacts {
         saveGif(label, "Failure replay: " + label);
     }
 
+    /** Save the current browser image and link it to this test result. */
     private void saveScreenshot(WebDriver browser, String label) {
         try {
             Path folder = REPORT_FOLDER.resolve("screenshots");
@@ -214,6 +230,7 @@ public final class RunArtifacts {
         }
     }
 
+    /** Write the captured frames and add their replay link to the report. */
     private void saveGif(String label, String title) {
         if (!recordingEnabled) {
             return;
@@ -230,11 +247,13 @@ public final class RunArtifacts {
         }
     }
 
+    /** Build a unique evidence filename for this test run. */
     private String artifactFilename(String label, String extension) {
         // A unique run ID prevents a new report from linking to an older failure's image.
         return testName + "-" + runId + "-" + label + "." + extension;
     }
 
+    /** Check whether a replay has already been attached to this result. */
     private boolean hasGifAttachment() {
         for (Attachment attachment : attachments) {
             if (attachment.kind().equals("gif")) {
@@ -244,7 +263,7 @@ public final class RunArtifacts {
         return false;
     }
 
-    /** Finish reporting after browser teardown; GIF encoding only needs frames already held in memory. */
+    /** Finish the last step, save the replay and timeline, then release captured frames. */
     public void finish() {
         completeCurrentStep();
         if (!hasGifAttachment()) {
@@ -254,6 +273,7 @@ public final class RunArtifacts {
         writeActionTimeline();
     }
 
+    /** Write step events and safe browser metadata as JSON. */
     private void writeActionTimeline() {
         try {
             Path folder = REPORT_FOLDER.resolve("traces");

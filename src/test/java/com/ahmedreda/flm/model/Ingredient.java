@@ -23,6 +23,7 @@ public record Ingredient(long id, String query, String code, String name, String
     // Order matters: the free-demo prompt is expected when the third food is added.
     public static final List<Ingredient> FIXTURES = List.of(WHEAT_FLOUR, WHOLE_MILK, ALMONDS);
 
+    /** Return true only for a food ID included in this suite. */
     public static boolean isKnownFixture(long ingredientId) {
         for (Ingredient fixture : FIXTURES) {
             if (fixture.id() == ingredientId) {

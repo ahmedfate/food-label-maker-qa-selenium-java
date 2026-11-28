@@ -24,6 +24,7 @@ import org.testng.xml.XmlSuite;
  * Edit HTML/CSS in src/test/resources/report-template.html; edit business wording in BusinessSteps.
  */
 public final class HtmlReport implements IReporter {
+    /** Collect the completed tests and write their summary, steps and evidence. */
     @Override
     public void generateReport(List<XmlSuite> xmlSuites, List<ISuite> suites, String outputDirectory) {
         int passed = 0;
@@ -45,6 +46,7 @@ public final class HtmlReport implements IReporter {
         writeReport(cards.toString(), passed, failed, skipped);
     }
 
+    /** Collect passed, failed and skipped tests in execution order. */
     private List<ITestResult> collectResults(List<ISuite> suites) {
         List<ITestResult> results = new ArrayList<>();
         for (ISuite suite : suites) {
@@ -59,6 +61,7 @@ public final class HtmlReport implements IReporter {
         return results;
     }
 
+    /** Convert a TestNG status to PASS, FAIL or SKIP. */
     private String statusOf(ITestResult result) {
         if (result.getStatus() == ITestResult.SUCCESS) {
             return "PASS";
@@ -69,15 +72,17 @@ public final class HtmlReport implements IReporter {
         return "FAIL";
     }
 
+    /** Build one scenario section using its TestNG description and result. */
     private String testCard(ITestResult result, String status) {
         String method = result.getMethod().getMethodName();
-        String title = method;
+        String title = result.getMethod().getDescription();
+        if (title == null || title.isBlank()) {
+            title = method;
+        }
         String scope = "Test execution";
         if (method.equals("publicSignInControls")) {
-            title = "Public sign-in form is ready";
             scope = "Public page only; no login attempted";
         } else if (method.equals("authenticatedDemoJourney")) {
-            title = "Free-demo recipe: ingredient limit, editing and cleanup";
             scope = "Authenticated recipe journey";
         }
         long duration = Math.max(0, result.getEndMillis() - result.getStartMillis());
@@ -94,17 +99,19 @@ public final class HtmlReport implements IReporter {
         return card.toString();
     }
 
+    /** Show each recorded action as a numbered row with its expectation and result. */
     private String stepsTable(ITestResult result) {
         Object recorded = result.getAttribute("flm.steps");
         if (!(recorded instanceof List<?> steps) || steps.isEmpty()) {
             return "<p class='notice'>" + emptyStepsReason(result) + "</p>";
         }
         StringBuilder table = new StringBuilder(
-            "<table><thead><tr><th>Step</th><th>Result</th><th>Duration</th></tr></thead><tbody>");
+            "<table><thead><tr><th>#</th><th>Action and expected result</th><th>Result</th><th>Duration</th></tr></thead><tbody>");
+        int number = 1;
         for (Object item : steps) {
             if (item instanceof RunArtifacts.Step step) {
                 BusinessSteps.Description text = BusinessSteps.describe(step.name);
-                table.append("<tr><td><strong>").append(escape(text.title()))
+                table.append("<tr><td>").append(number++).append("</td><td><strong>").append(escape(text.title()))
                     .append("</strong><br><small>").append(escape(text.expected()))
                     .append("</small></td><td>").append(statusBadge(step.status))
                     .append("</td><td>").append(step.durationMs).append(" ms</td></tr>");
@@ -113,6 +120,7 @@ public final class HtmlReport implements IReporter {
         return table.append("</tbody></table>").toString();
     }
 
+    /** Explain why a test has no recorded browser actions. */
     private String emptyStepsReason(ITestResult result) {
         Throwable error = result.getThrowable();
         if (result.getStatus() == ITestResult.SKIP) {
@@ -125,6 +133,7 @@ public final class HtmlReport implements IReporter {
         return "No action steps recorded; execution may have stopped before the browser journey started.";
     }
 
+    /** Show a safe failure summary without the original error message. */
     private String failureNote(ITestResult result) {
         Object recorded = result.getAttribute("flm.failure");
         String details;
@@ -137,6 +146,7 @@ public final class HtmlReport implements IReporter {
             + ". See the failed step and evidence. Exception messages and raw causes are excluded.</p>";
     }
 
+    /** Add this scenario recording and failure images when available. */
     private String evidenceAttachments(ITestResult result, String status) {
         Object recorded = result.getAttribute("flm.attachments");
         if (!(recorded instanceof List<?> evidence) || evidence.isEmpty()) {
@@ -156,6 +166,7 @@ public final class HtmlReport implements IReporter {
         return html.toString();
     }
 
+    /** Build the image, download link and replay controls for one attachment. */
     private String attachmentCard(RunArtifacts.Attachment attachment) {
         String path = escape(attachment.path());
         String title = escape(attachment.title());
@@ -169,16 +180,18 @@ public final class HtmlReport implements IReporter {
             .append(path).append("' alt='").append(title).append("'></details>").toString();
     }
 
+    /** Format one result label for the report. */
     private String statusBadge(String status) {
         return "<b class='" + escape(status) + "'>" + escape(status) + "</b>";
     }
 
-    /** Escape every dynamic value before inserting it into HTML text or an attribute. */
+    /** Escape dynamic text before inserting it into HTML. */
     private String escape(String text) {
         return text.replace("&", "&amp;").replace("<", "&lt;")
             .replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;");
     }
 
+    /** Fill the HTML template, write the result counts and optionally open the report. */
     private void writeReport(String cards, int passed, int failed, int skipped) {
         try {
             Path folder = Path.of("target", "flm-report");
@@ -201,6 +214,7 @@ public final class HtmlReport implements IReporter {
         }
     }
 
+    /** Read the report layout from the test resources folder. */
     private String loadTemplate() throws IOException {
         try (InputStream input = getClass().getResourceAsStream("/report-template.html")) {
             if (input == null) {
@@ -210,6 +224,7 @@ public final class HtmlReport implements IReporter {
         }
     }
 
+    /** Open the report after a local run unless automatic opening was disabled. */
     private void openReportIfRequested(Path report) {
         TestConfig config = new TestConfig();
         if ("true".equalsIgnoreCase(config.env("CI")) || "false".equalsIgnoreCase(config.env("FLM_OPEN_REPORT"))) {

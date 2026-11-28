@@ -22,7 +22,7 @@ public final class FlmTests {
     private final TestConfig config = new TestConfig();
 
     /** Public smoke check only: inspect the form without submitting any credentials. */
-    @Test
+    @Test(description = "Public sign-in page: required controls are available")
     public void publicSignInControls() {
         RunArtifacts artifacts = new RunArtifacts("publicSignInControls");
         WebDriver browser = null;
@@ -33,9 +33,11 @@ public final class FlmTests {
             browser = BrowserFactory.create(config, artifacts);
             artifacts.describeBrowser(browser);
 
-            artifacts.step("inspect_empty_public_sign_in_form");
+            // Open the page, then check the empty form without signing in.
             LoginPage loginPage = new LoginPage(browser, config, artifacts);
+            artifacts.step("open_sign_in_page");
             loginPage.open();
+            artifacts.step("inspect_empty_public_sign_in_form");
             loginPage.assertPublicControls();
             artifacts.step("public_controls_passed_no_login_attempted");
         } catch (RuntimeException | AssertionError error) {
@@ -51,7 +53,7 @@ public final class FlmTests {
     }
 
     /** One ordered journey because the ingredient count and cleanup share the same recipe state. */
-    @Test
+    @Test(description = "Free-demo recipe: ingredient limit, editing and cleanup")
     public void authenticatedDemoJourney() {
         // An explicitly enabled journey must fail if the private account settings are missing.
         config.requireAuthenticatedRun();
@@ -62,41 +64,52 @@ public final class FlmTests {
         AssertionError failure = null;
 
         try {
-            // 1. Start an isolated browser and sign in. LoginPage pauses recording while typing secrets.
+            // Open a fresh browser and the sign-in page.
             artifacts.step("start_fresh_browser");
             browser = BrowserFactory.create(config, artifacts);
             artifacts.describeBrowser(browser);
+            LoginPage loginPage = new LoginPage(browser, config, artifacts);
+            artifacts.step("open_sign_in_page");
+            loginPage.open();
+
+            // Sign in with the private account. Credential entry is not recorded.
             artifacts.step("login_credentials_from_private_settings_no_login_capture");
-            new LoginPage(browser, config, artifacts).login();
+            loginPage.login();
             artifacts.markAuthenticated();
 
-            // 2. Open the existing owned recipe. Reject unknown/duplicate foods before enabling cleanup.
+            // Open the dedicated recipe and check its existing ingredients.
             artifacts.step("open_one_reusable_owned_recipe");
             recipe = new RecipePage(browser, config);
             recipe.open();
+            artifacts.step("check_recipe_inventory");
             recipe.dismissStartupPopup();
             recipe.verifyOwnedFixtureInventory();
             safeToClean = true;
             artifacts.startVisualEvidence(browser);
 
-            // Remove only recognized leftovers, save/reload, then start measuring from zero foods.
+            // Remove known leftovers so the scenario starts with zero ingredients.
             artifacts.step("recover_only_recognized_leftovers_and_verify_empty_reload");
             recipe.cleanup();
             recipe.beginThresholdObservation();
 
-            // 3–4. Add exact foods/quantities and verify when the free-demo prompt becomes visible.
+            // Add the three foods and check the prompt after each addition.
             addFoodsAndCheckThreshold(recipe, artifacts);
 
-            // 5. Continue Demo is not a subscription. Editing and saved values must still work.
+            // Confirm the three-ingredient demo prompt was shown and closed.
             artifacts.step("assert_exact_demo_popup_at_three_and_close_without_subscribing");
             recipe.assertThreeIngredientPopupAndClose();
-            artifacts.step("verify_search_editing_and_saved_quantity_after_closing_popup");
-            recipe.assertAllowedActionsAfterClosingPopup();
+            // Check editing, change almonds, then reload to verify the saved quantities.
+            artifacts.step("check_editing_after_demo_prompt");
+            recipe.assertEditingAvailable();
+            artifacts.step("edit_almond_quantity_and_save");
+            recipe.editAlmondQuantityAndSave();
+            artifacts.step("reload_and_verify_saved_quantities");
+            recipe.reloadAndVerifySavedQuantities();
         } catch (RuntimeException | AssertionError error) {
             // Save the failure screenshot/replay BEFORE cleanup changes the page.
             failure = reportFailure(error, browser, artifacts, "authenticated_journey_failed", "before-cleanup", false);
         } finally {
-            // 6. Always attempt cleanup after successful preflight, even if the business checks failed.
+            // Remove the test ingredients even if a scenario check failed.
             if (safeToClean) {
                 failure = cleanRecipe(recipe, browser, artifacts, failure);
             }
@@ -109,12 +122,22 @@ public final class FlmTests {
         }
     }
 
+    /** Requires an empty recipe: select, save and verify each food in order. */
     private void addFoodsAndCheckThreshold(RecipePage recipe, RunArtifacts artifacts) {
         for (int index = 0; index < Ingredient.FIXTURES.size(); index++) {
             int count = index + 1;
             Ingredient food = Ingredient.FIXTURES.get(index);
-            artifacts.step("add_ingredient_" + count + "_verify_quantity_and_unit");
-            recipe.add(food, count);
+            // Search for this food and choose the exact result.
+            artifacts.step("select_ingredient_" + count);
+            recipe.selectIngredient(food, count);
+
+            // Enter the required quantity and save the recipe.
+            artifacts.step("save_ingredient_" + count);
+            recipe.setQuantityAndSave(food, count == 3);
+
+            // Check the saved quantity and gram unit.
+            artifacts.step("verify_ingredient_" + count);
+            recipe.assertLine(food, food.amount());
             if (count < 3) {
                 artifacts.step("assert_no_demo_popup_at_" + count);
                 recipe.assertNoPopup();
@@ -136,11 +159,13 @@ public final class FlmTests {
         }
     }
 
+    /** Close this browser and keep any earlier failure. */
     private AssertionError closeBrowser(WebDriver browser, RunArtifacts artifacts, AssertionError earlierFailure) {
         if (browser == null) {
             return earlierFailure;
         }
         try {
+            artifacts.step("close_browser");
             browser.quit();
             return earlierFailure;
         } catch (RuntimeException error) {
@@ -159,6 +184,7 @@ public final class FlmTests {
         return new AssertionError("TEST_FAILED_SEE_SANITIZED_REPORT: " + failedStep);
     }
 
+    /** Keep the first failure and attach any later cleanup or browser error. */
     private AssertionError keepBothFailures(AssertionError earlier, AssertionError later) {
         if (earlier == null) {
             return later;
