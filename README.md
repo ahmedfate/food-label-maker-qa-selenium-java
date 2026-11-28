@@ -13,17 +13,16 @@ Requires JDK 17+, Google Chrome, and network access for initial Maven/dependency
 ```powershell
 git clone https://github.com/ahmedfate/food-label-maker-qa-selenium-java.git
 cd food-label-maker-qa-selenium-java
-$env:FLM_EMAIL = Read-Host 'Test-account email'
-$taskPassword = Read-Host 'Test-account password' -AsSecureString
-$env:FLM_PASSWORD = [System.Net.NetworkCredential]::new('', $taskPassword).Password
-$env:FLM_RECIPE_URL = Read-Host 'Dedicated owned recipe URL'
-$env:FLM_RECIPE_NAME = 'FLM Reuse'
 .\scripts\run-local.ps1
 ```
 
+For a new reviewer or machine, first prepare a direct email/password test account and one empty, owned recipe named `FLM Reuse`. The launcher prompts for missing email, password and recipe URL before running Maven. Password input is hidden. Prompted values are passed to the test process for that run only; the launcher does not save them to files or Windows settings. Set `FLM_RECIPE_NAME` beforehand if your dedicated recipe has a different name. Downloading this repository does not provide an account or transfer another user's private settings.
+
+Existing process settings take precedence; missing settings can also come from Windows User environment variables. For unattended execution, supply the private environment variables and use `.\scripts\run-local.ps1 -NonInteractive -Headless -NoReport`. Missing values fail before opening Chrome, with the variable names and setup instructions. `-PublicOnly` needs no account and intentionally skips login coverage.
+
 The application reads **process environment variables only**. It does not read `.env` or properties files. No credentials belong in source, reports, recordings or Git history. `.env.example` lists names/placeholders only; it is documentation, not an auto-loaded file.
 
-On Windows, the launcher also copies already configured Windows User variables into its child process without displaying values. Restart IntelliJ after changing Windows User variables, then run `FlmTests` or `testng.xml` with the project root as working directory. A Run Configuration environment value overrides an inherited value.
+The launcher sets `FLM_RUN_AUTH=true` and shows Chrome by default. Direct IntelliJ/TestNG runs bypass the launcher and its prompts: supply `FLM_RUN_AUTH=true`, `FLM_EMAIL`, `FLM_PASSWORD` and `FLM_RECIPE_URL` through the Run Configuration environment, or restart IntelliJ after saving them as Windows User variables. Set `FLM_HEADLESS=false` to show Chrome. Use the project root as working directory. A Run Configuration environment value overrides an inherited value; remove stale overrides. Prompted launcher values do not configure later IntelliJ runs.
 
 ```powershell
 # Complete journey, headless; report is written without opening a browser tab.
