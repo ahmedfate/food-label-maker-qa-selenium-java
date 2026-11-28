@@ -13,6 +13,7 @@ Start with `src/test/java/com/ahmedreda/flm/tests/FlmTests.java`. It describes t
 | Sign-in locators and authentication | `pages/LoginPage.java` |
 | Shared waits, clicks and text replacement | `pages/BasePage.java` |
 | Environment settings and timeout defaults | `config/TestConfig.java` and `.env.example` |
+| Encrypted private account bundle | `config/PrivateSettings.java` and `scripts/create-private-settings.ps1` |
 | Chrome creation and page-load strategy | `support/BrowserFactory.java` |
 | Step titles and expected outcomes | `reporting/BusinessSteps.java` |
 | Report appearance and playback controls | `src/test/resources/report-template.html` |
@@ -25,7 +26,7 @@ Java paths above are relative to `src/test/java/com/ahmedreda/flm/`.
 
 ## Business sequence
 
-1. Open an isolated browser and sign in using process environment variables.
+1. Open an isolated browser and sign in using process environment variables or the privately supplied encrypted bundle.
 2. Open the dedicated owned recipe, reject unknown/duplicate ingredient rows, and recover known leftovers.
 3. Add flour, milk and almonds; check quantities/units and prompt absence at counts one and two.
 4. Verify the exact subscription prompt at count three and close it using Continue Demo Recipe.
@@ -45,7 +46,7 @@ The recorder is passed explicitly to the browser and login page. Capture pauses 
 
 ## Preserve these safeguards
 
-Keep credentials out of source and Git. Keep inventory validation and cleanup in `finally`; cleanup failure must fail the test. Never click Subscribe or replace explicit waits with `Thread.sleep`.
+Keep credentials out of source and Git. Never commit `.flm-private/`, its encrypted data or its key. Environment settings override the local bundle; CI and explicit public-only runs ignore it. See the README for private delivery. Keep inventory validation and cleanup in `finally`; cleanup failure must fail the test. Never click Subscribe or replace explicit waits with `Thread.sleep`.
 
 Quantity replacement sends selection, value and Tab in one keyboard command, avoiding a recording pause while the field is temporarily empty. `PageLoadStrategy.EAGER` waits for DOM readiness; Pages still wait for their actual controls.
 

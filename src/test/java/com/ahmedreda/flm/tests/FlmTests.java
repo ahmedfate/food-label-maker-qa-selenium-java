@@ -15,7 +15,7 @@ import org.testng.annotations.Test;
  * Read this class first: it tells the business story. Page Objects contain the locators.
  * Free-demo rule: no subscription prompt at one/two foods; a prompt at three foods.
  * Continue Demo must allow editing. Reuse one owned recipe and remove our foods afterward.
- * Credentials come from environment variables; results go to target/flm-report/index.html.
+ * Credentials come from process settings or a private encrypted bundle; reports go to target/flm-report/index.html.
  */
 @Listeners(HtmlReport.class)
 public final class FlmTests {
@@ -53,7 +53,7 @@ public final class FlmTests {
     /** One ordered journey because the ingredient count and cleanup share the same recipe state. */
     @Test
     public void authenticatedDemoJourney() {
-        // An explicitly enabled journey must fail if private environment settings are missing.
+        // An explicitly enabled journey must fail if the private account settings are missing.
         config.requireAuthenticatedRun();
         RunArtifacts artifacts = new RunArtifacts("authenticatedDemoJourney");
         WebDriver browser = null;
@@ -66,7 +66,7 @@ public final class FlmTests {
             artifacts.step("start_fresh_browser");
             browser = BrowserFactory.create(config, artifacts);
             artifacts.describeBrowser(browser);
-            artifacts.step("login_credentials_from_environment_no_login_capture");
+            artifacts.step("login_credentials_from_private_settings_no_login_capture");
             new LoginPage(browser, config, artifacts).login();
             artifacts.markAuthenticated();
 

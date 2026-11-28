@@ -20,9 +20,9 @@ public final class BusinessSteps {
             case "public_controls_passed_no_login_attempted" -> new Description(
                 "Confirm the public page check passed",
                 "This result covers the form controls only, not authentication.");
-            case "login_credentials_from_environment_no_login_capture" -> new Description(
+            case "login_credentials_from_environment_no_login_capture", "login_credentials_from_private_settings_no_login_capture" -> new Description(
                 "Sign in to the test account",
-                "Read private local/environment settings and reach the recipe list. Credential entry is omitted from the recording.");
+                "Read the private encrypted bundle or environment settings and reach the recipe list. Credential entry is omitted from the recording.");
             case "open_one_reusable_owned_recipe" -> new Description(
                 "Open the dedicated test recipe",
                 "Check the recipe name, reject a demo sample, and refuse unknown or duplicate ingredients.");

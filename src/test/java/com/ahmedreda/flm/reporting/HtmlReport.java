@@ -118,7 +118,7 @@ public final class HtmlReport implements IReporter {
         if (result.getStatus() == ITestResult.SKIP) {
             if (error instanceof SkipException && error.getMessage() != null
                     && error.getMessage().startsWith("AUTHENTICATED_JOURNEY_NOT_REQUESTED")) {
-                return "Not executed: FLM_RUN_AUTH is not true. Private environment settings and a dedicated recipe URL are required.";
+                return "Not executed: no authenticated run was enabled. Copy the privately supplied .flm-private folder to the project root, or configure the private environment settings and FLM_RUN_AUTH=true. An explicit FLM_RUN_AUTH=false selects public-only coverage.";
             }
             return "Not executed. Review test selection, dependencies and configuration.";
         }

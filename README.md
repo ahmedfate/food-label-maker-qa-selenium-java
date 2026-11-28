@@ -4,7 +4,7 @@ Selenium WebDriver + Java matches my practical experience and is explicitly allo
 
 ## Verified execution
 
-Two consecutive Maven Wrapper runs of the authenticated recipe journey and public form check passed on Chrome 158 / Windows with JDK 21, compiled for Java 17: **2 passed, 0 failed, 0 skipped in each**. Both verified cleanup after reload. The final submission includes the actual run report under `selenium-report/`. See the run evidence for the current timestamp. GitHub CI status is documented separately; a local pass is not a CI pass.
+The latest Maven Wrapper run used the private encrypted bundle with every `FLM_*` process environment variable removed: **2 passed, 0 failed, 0 skipped**, including cleanup verified after reload. It ran on Windows with JDK 21, compiled for Java 17. Earlier consecutive environment-only runs also passed. Configuration checks covered wrong/missing keys, modified ciphertext, environment precedence and CI/public-only isolation. The final submission includes the actual browser report under `selenium-report/`. GitHub CI was not executed; this is a local result.
 
 ## Setup and private environment
 
@@ -16,13 +16,13 @@ cd food-label-maker-qa-selenium-java
 .\scripts\run-local.ps1
 ```
 
-For a new reviewer or machine, first prepare a direct email/password test account and one empty, owned recipe named `FLM Reuse`. The launcher prompts for missing email, password and recipe URL before running Maven. Password input is hidden. Prompted values are passed to the test process for that run only; the launcher does not save them to files or Windows settings. Set `FLM_RECIPE_NAME` beforehand if your dedicated recipe has a different name. Downloading this repository does not provide an account or transfer another user's private settings.
+For the privately prepared review bundle, copy the supplied `.flm-private` folder into the project root (beside `pom.xml`). It contains `settings.enc` and `settings.key`. Open the Maven project in IntelliJ and run `FlmTests` or `testng.xml` with the project root as working directory. No account prompts or environment-variable setup are needed; Chrome is visible and the complete authenticated journey is enabled automatically. JDK and Chrome remain prerequisites. Downloading GitHub alone does not provide the private folder or an account.
 
-Existing process settings take precedence; missing settings can also come from Windows User environment variables. For unattended execution, supply the private environment variables and use `.\scripts\run-local.ps1 -NonInteractive -Headless -NoReport`. Missing values fail before opening Chrome, with the variable names and setup instructions. `-PublicOnly` needs no account and intentionally skips login coverage.
+The folder is ignored by Git and excluded from public source archives. Its properties are encrypted with AES-256-GCM using a fresh random key and nonce; the key is a separate file. Both files are delivered privately. Anyone holding both files can decrypt/use the test account. Sending them together is a convenience, not protection against someone obtaining the complete package. Never upload either file to GitHub, CI artifacts or a public link. A missing key, wrong key or modified ciphertext fails before the authenticated browser journey starts.
 
-The application reads **process environment variables only**. It does not read `.env` or properties files. No credentials belong in source, reports, recordings or Git history. `.env.example` lists names/placeholders only; it is documentation, not an auto-loaded file.
+Existing **process environment variables take precedence**, including explicitly empty/false values. Remove stale Run Configuration overrides when using the private folder. CI and explicit `FLM_RUN_AUTH=false` public-only runs ignore the private folder. Without a bundle, privately configure `FLM_RUN_AUTH=true`, `FLM_EMAIL`, `FLM_PASSWORD` and `FLM_RECIPE_URL`; set `FLM_HEADLESS=false` to see Chrome. The Windows launcher can also import existing Windows User account variables. Restart IntelliJ to inherit changes to Windows User variables. No plaintext `.env` or properties file is auto-loaded; `.env.example` documents variable names only.
 
-The launcher sets `FLM_RUN_AUTH=true` and shows Chrome by default. Direct IntelliJ/TestNG runs bypass the launcher and its prompts: supply `FLM_RUN_AUTH=true`, `FLM_EMAIL`, `FLM_PASSWORD` and `FLM_RECIPE_URL` through the Run Configuration environment, or restart IntelliJ after saving them as Windows User variables. Set `FLM_HEADLESS=false` to show Chrome. Use the project root as working directory. A Run Configuration environment value overrides an inherited value; remove stale overrides. Prompted launcher values do not configure later IntelliJ runs.
+Maintainers can create a new private folder from their existing private environment settings using `.\scripts\create-private-settings.ps1`. It uses JDK source-file mode, accepts no secrets on the command line, writes no plaintext credential file, and refuses to overwrite an existing key or data file. A direct email/password test account and one owned, dedicated recipe are required. Prepare one recipient package at a time; these tests share the same recipe and must not run concurrently against it.
 
 ```powershell
 # Complete journey, headless; report is written without opening a browser tab.
@@ -34,14 +34,14 @@ The launcher sets `FLM_RUN_AUTH=true` and shows Chrome by default. Direct Intell
 Linux/macOS or direct Maven:
 
 ```sh
-# Privately supply FLM_EMAIL, FLM_PASSWORD and FLM_RECIPE_URL in the process environment first.
+# Copy the privately supplied .flm-private folder into the project root first.
 chmod +x mvnw
-FLM_RUN_AUTH=true FLM_HEADLESS=true FLM_OPEN_REPORT=false ./mvnw --batch-mode --no-transfer-progress test
+./mvnw --batch-mode --no-transfer-progress test
 ```
 
 The recipe URL must be `https://app.foodlabelmaker.com/recipes/NUMERIC_ID/label/builder`. Prepare one empty, owned recipe named `FLM Reuse` (or set `FLM_RECIPE_NAME`). Do not use a customer recipe or a sample marked `[DEMO]`. This suite reuses the same recipe; it never creates/deletes recipes or clicks Subscribe. Direct email/password login is implemented; Google SSO is not.
 
-`FLM_RUN_AUTH=true` makes missing login/recipe settings fail rather than skip. If omitted/false locally, the authenticated journey is skipped honestly. CI always requests the complete journey. Optional browser/driver paths, headless mode, wait limits and recording controls are documented in `.env.example`.
+The private bundle supplies `FLM_RUN_AUTH=true` and `FLM_HEADLESS=false` by default. Without a bundle or an explicit authenticated-run request, the authenticated test is skipped honestly. `FLM_RUN_AUTH=true` makes missing private settings fail rather than skip. CI always requests the complete journey using repository Secrets. Optional browser/driver paths, headless mode, wait limits and recording controls are documented in `.env.example`.
 
 ## Repository language
 
@@ -57,7 +57,7 @@ Start with `tests/FlmTests.java`: comments explain the free-demo limit and clean
 
 | Required scenario | Check |
 |---|---|
-| 1. Login | Private environment credentials reach the recipe list; credential entry is excluded from recording. |
+| 1. Login | Private bundle/environment credentials reach the recipe list; credential entry is excluded from recording. |
 | 2. Reuse a recipe | Validate URL/name, reject sample pages and unknown/duplicate ingredient IDs. |
 | 3. Add three allergenic foods | Whole-grain wheat flour 100 g, whole milk 50 g, almonds 25 g; verify exact result, amount and gram unit. |
 | 4. Demo threshold | Observe prompt absence at counts 1/2, then verify the exact headline at count 3. |
