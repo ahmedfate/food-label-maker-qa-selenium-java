@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Set;
 import org.openqa.selenium.By;
 import org.openqa.selenium.ElementClickInterceptedException;
+import org.openqa.selenium.Keys;
 import org.openqa.selenium.NoSuchElementException;
 import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.WebDriver;
@@ -230,18 +231,33 @@ public final class RecipePage extends BasePage {
         result.click();
     }
 
-    /** Enter the amount in this food row; retry only if the allowed demo dialog blocked it. */
+    /** Wait for a focused quantity field and confirm the edit before Save can be clicked. */
     private void enterAmount(Ingredient food, String amount, boolean allowDemoPopup) {
-        try {
-            replaceText(waitForVisible(quantityInput(food)), amount);
-        } catch (ElementClickInterceptedException blockedClick) {
-            if (!allowDemoPopup || !popupVisible()) {
-                throw blockedClick;
+        wait.until(browser -> {
+            if (allowDemoPopup) {
+                closeExpectedPopupIfVisible();
             }
-            // Retry only when the expected third-food dialog caused the obstruction.
-            closeExpectedPopupIfVisible();
-            replaceText(waitForVisible(quantityInput(food)), amount);
-        }
+            WebElement field = browser.findElement(quantityInput(food));
+            if (!field.isDisplayed() || !field.isEnabled()) {
+                return false;
+            }
+            try {
+                field.click();
+                // A rerender or arriving demo dialog can steal focus after the click.
+                // Never send Ctrl+A to the page when the intended input is not active.
+                if (!field.equals(browser.switchTo().activeElement())) {
+                    return false;
+                }
+                field.sendKeys(Keys.chord(Keys.CONTROL, "a"), amount, Keys.TAB);
+                return amountMatches(food, amount);
+            } catch (ElementClickInterceptedException blockedClick) {
+                if (!allowDemoPopup || !popupVisible()) {
+                    throw blockedClick;
+                }
+                closeExpectedPopupIfVisible();
+                return false;
+            }
+        });
     }
 
     /** Save pending edits and wait for Save to disappear; handle the demo dialog when allowed. */
