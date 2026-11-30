@@ -85,3 +85,7 @@ After setting the private account environment values, the maintainer can run `sc
 ## Diagnostic trace limits
 
 `BrowserTrace` records selected action names/timings without arguments, structural control counts/states without text or values, sanitized application response routes/statuses without headers/bodies/queries, and console severity counts without messages. Authentication logs are discarded after login. Credential entry pauses capture. Retain the failure JSON before cleanup and the final trace afterward; never replace these privacy filters with raw log or DOM dumps.
+
+## Method names
+
+Use names that state the expected behavior. `shouldShowDemoPromptAndAllowEditing` is the full recipe scenario; `shouldShowSignInForm` is the public form check. In Pages, names such as `assertIngredientQuantityAndUnit` and `assertOnlyKnownTestIngredients` state exactly what is checked. Account ownership remains a setup requirement; the ingredient check does not prove ownership.

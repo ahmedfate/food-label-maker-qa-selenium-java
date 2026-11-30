@@ -124,7 +124,7 @@ public final class RecipePage extends BasePage {
     }
 
     /** Require zero ingredients and reset the remembered third-ingredient prompt. */
-    public void beginThresholdObservation() {
+    public void startDemoLimitCheck() {
         thirdPopupObserved = false;
         Assert.assertEquals(ingredientCount(), 0, "EMPTY_RECIPE_REQUIRED_BEFORE_THRESHOLD_TEST");
     }
@@ -144,7 +144,7 @@ public final class RecipePage extends BasePage {
     }
 
     /** Watch for the configured short window and fail if the demo prompt appears. */
-    public void assertNoPopup() {
+    public void assertDemoPromptStaysHidden() {
         try {
             new WebDriverWait(driver, config.negativeWindow()).until(browser -> popupVisible());
             throw new AssertionError("DEMO_POPUP_BEFORE_THIRD_INGREDIENT");
@@ -169,8 +169,8 @@ public final class RecipePage extends BasePage {
         return ingredientRows().size();
     }
 
-    /** Require known, non-duplicate test foods before cleanup; ownership is a setup requirement. */
-    public void verifyOwnedFixtureInventory() {
+    /** Require only known test foods with no duplicates before cleanup. Use an owned test recipe. */
+    public void assertOnlyKnownTestIngredients() {
         Set<Long> seenIds = new HashSet<>();
         for (WebElement row : ingredientRows()) {
             String href = row.findElement(ingredientLink).getAttribute("href");
@@ -273,7 +273,7 @@ public final class RecipePage extends BasePage {
     }
 
     /** Check this food row against the supplied quantity and its expected unit. */
-    public void assertLine(Ingredient food, String expectedAmount) {
+    public void assertIngredientQuantityAndUnit(Ingredient food, String expectedAmount) {
         // Numeric comparison accepts equivalent UI formatting, such as 100 and 100.00.
         wait.until(browser -> amountMatches(food, expectedAmount));
         String actualUnit = waitForVisible(ingredientRow(food)).findElement(selectedUnit).getText().strip();
@@ -291,7 +291,7 @@ public final class RecipePage extends BasePage {
     }
 
     /** Require three ingredients and confirm that the demo prompt was observed and closed. */
-    public void assertThreeIngredientPopupAndClose() {
+    public void assertDemoPromptWasShownAndClosed() {
         Assert.assertEquals(ingredientCount(), 3, "THREE_INGREDIENT_PRECONDITION");
         if (!thirdPopupObserved) {
             assertExactPopup();
@@ -319,9 +319,9 @@ public final class RecipePage extends BasePage {
     public void reloadAndVerifySavedQuantities() {
         reload();
         dismissStartupPopup();
-        assertLine(Ingredient.ALMONDS, Ingredient.EDITED_ALMOND_AMOUNT);
-        assertLine(Ingredient.WHEAT_FLOUR, Ingredient.WHEAT_FLOUR.amount());
-        assertLine(Ingredient.WHOLE_MILK, Ingredient.WHOLE_MILK.amount());
+        assertIngredientQuantityAndUnit(Ingredient.ALMONDS, Ingredient.EDITED_ALMOND_AMOUNT);
+        assertIngredientQuantityAndUnit(Ingredient.WHEAT_FLOUR, Ingredient.WHEAT_FLOUR.amount());
+        assertIngredientQuantityAndUnit(Ingredient.WHOLE_MILK, Ingredient.WHOLE_MILK.amount());
     }
 
     /** Check for an empty search field that is visible and enabled. */
@@ -337,7 +337,7 @@ public final class RecipePage extends BasePage {
     /** Remove only known test foods, save, reload and require an empty recipe. */
     public void cleanup() {
         dismissStartupPopup();
-        verifyOwnedFixtureInventory();
+        assertOnlyKnownTestIngredients();
         for (int index = Ingredient.FIXTURES.size() - 1; index >= 0; index--) {
             removeIfPresent(Ingredient.FIXTURES.get(index));
         }

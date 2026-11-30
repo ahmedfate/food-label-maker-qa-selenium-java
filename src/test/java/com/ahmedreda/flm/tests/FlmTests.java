@@ -12,7 +12,7 @@ import org.testng.annotations.Listeners;
 import org.testng.annotations.Test;
 
 /**
- * Read this class first: it tells the business story. Page Objects contain the locators.
+ * Two scenarios: check the empty sign-in form, and verify the free-demo recipe workflow.
  * Free-demo rule: no subscription prompt at one/two foods; a prompt at three foods.
  * Continue Demo must allow editing. Reuse one owned recipe and remove our foods afterward.
  * Credentials come from process environment variables; reports go to target/flm-report/index.html.
@@ -21,10 +21,10 @@ import org.testng.annotations.Test;
 public final class FlmTests {
     private final TestConfig config = new TestConfig();
 
-    /** Public smoke check only: inspect the form without submitting any credentials. */
+    /** Check the empty sign-in form: the password is masked and Sign In is enabled. */
     @Test(description = "Public sign-in page: required controls are available")
-    public void publicSignInControls() {
-        RunArtifacts artifacts = new RunArtifacts("publicSignInControls");
+    public void shouldShowSignInForm() {
+        RunArtifacts artifacts = new RunArtifacts("shouldShowSignInForm");
         WebDriver browser = null;
         AssertionError failure = null;
 
@@ -52,12 +52,12 @@ public final class FlmTests {
         }
     }
 
-    /** One ordered journey because the ingredient count and cleanup share the same recipe state. */
+    /** Sign in, verify the three-ingredient demo prompt, edit a quantity, then remove the test foods. */
     @Test(description = "Free-demo recipe: ingredient limit, editing and cleanup")
-    public void authenticatedDemoJourney() {
+    public void shouldShowDemoPromptAndAllowEditing() {
         // An explicitly enabled journey must fail if the private account settings are missing.
         config.requireAuthenticatedRun();
-        RunArtifacts artifacts = new RunArtifacts("authenticatedDemoJourney");
+        RunArtifacts artifacts = new RunArtifacts("shouldShowDemoPromptAndAllowEditing");
         WebDriver browser = null;
         RecipePage recipe = null;
         boolean safeToClean = false;
@@ -83,21 +83,21 @@ public final class FlmTests {
             recipe.open();
             artifacts.step("check_recipe_inventory");
             recipe.dismissStartupPopup();
-            recipe.verifyOwnedFixtureInventory();
+            recipe.assertOnlyKnownTestIngredients();
             safeToClean = true;
             artifacts.startVisualEvidence(browser);
 
             // Remove known leftovers so the scenario starts with zero ingredients.
             artifacts.step("recover_only_recognized_leftovers_and_verify_empty_reload");
             recipe.cleanup();
-            recipe.beginThresholdObservation();
+            recipe.startDemoLimitCheck();
 
             // Add the three foods and check the prompt after each addition.
-            addFoodsAndCheckThreshold(recipe, artifacts);
+            addIngredientsAndCheckDemoPrompt(recipe, artifacts);
 
             // Confirm the three-ingredient demo prompt was shown and closed.
             artifacts.step("assert_exact_demo_popup_at_three_and_close_without_subscribing");
-            recipe.assertThreeIngredientPopupAndClose();
+            recipe.assertDemoPromptWasShownAndClosed();
             // Check editing, change almonds, then reload to verify the saved quantities.
             artifacts.step("check_editing_after_demo_prompt");
             recipe.assertEditingAvailable();
@@ -123,7 +123,7 @@ public final class FlmTests {
     }
 
     /** Requires an empty recipe: select, save and verify each food in order. */
-    private void addFoodsAndCheckThreshold(RecipePage recipe, RunArtifacts artifacts) {
+    private void addIngredientsAndCheckDemoPrompt(RecipePage recipe, RunArtifacts artifacts) {
         for (int index = 0; index < Ingredient.FIXTURES.size(); index++) {
             int count = index + 1;
             Ingredient food = Ingredient.FIXTURES.get(index);
@@ -137,10 +137,10 @@ public final class FlmTests {
 
             // Check the saved quantity and gram unit.
             artifacts.step("verify_ingredient_" + count);
-            recipe.assertLine(food, food.amount());
+            recipe.assertIngredientQuantityAndUnit(food, food.amount());
             if (count < 3) {
                 artifacts.step("assert_no_demo_popup_at_" + count);
-                recipe.assertNoPopup();
+                recipe.assertDemoPromptStaysHidden();
             }
         }
     }

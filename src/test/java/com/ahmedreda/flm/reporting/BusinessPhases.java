@@ -21,6 +21,7 @@ public final class BusinessPhases {
         new Phase("6. Clean up the test ingredients", List.of("finally_remove_only_suite_ingredients_and_verify_empty_reload", "cleanup_verified"))
     );
 
+    /** Utility class: summarize recorded steps without changing test execution. */
     private BusinessPhases() {}
 
     /** A phase passes only when all its required actions passed; unexecuted work is never passed. */
@@ -40,7 +41,16 @@ public final class BusinessPhases {
                     }
                 }
             }
-            String status = failed ? "FAIL" : passed == phase.steps().size() ? "PASS" : started ? "INCOMPLETE" : "NOT RUN";
+            String status;
+            if (failed) {
+                status = "FAIL";
+            } else if (passed == phase.steps().size()) {
+                status = "PASS";
+            } else if (started) {
+                status = "INCOMPLETE";
+            } else {
+                status = "NOT RUN";
+            }
             results.add(new Result(phase.name(), status));
         }
         return results;

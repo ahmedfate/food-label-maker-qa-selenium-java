@@ -47,7 +47,12 @@ The authenticated journey performs these steps in order:
 
 The recipe defaults to the name `FLM Reuse`. Unknown or duplicate ingredients stop automatic changes. The suite reuses the recipe and never subscribes or deletes it. Optional allergen-panel and market-switching checks are outside this suite.
 
-A separate public scenario checks the empty sign-in form without submitting credentials.
+The two test methods are:
+
+- `shouldShowDemoPromptAndAllowEditing`: run the complete recipe workflow above.
+- `shouldShowSignInForm`: check the empty sign-in form without submitting credentials.
+
+Running the class runs both tests, each in its own browser. Run only `shouldShowDemoPromptAndAllowEditing` when you need just the full recipe journey.
 
 ## Read the report
 

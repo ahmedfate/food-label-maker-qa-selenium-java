@@ -148,7 +148,7 @@ public final class RunArtifacts {
 
     /** Capture diagnostics only after login or during the empty public-form test. */
     private void captureDiagnostics() {
-        if (!capturePaused && (authenticated || testName.equals("publicSignInControls"))) {
+        if (!capturePaused && (authenticated || testName.equals("shouldShowSignInForm"))) {
             trace.capture(rawBrowser, stepName());
         }
     }

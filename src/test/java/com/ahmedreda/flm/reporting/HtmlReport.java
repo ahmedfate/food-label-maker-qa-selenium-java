@@ -80,9 +80,9 @@ public final class HtmlReport implements IReporter {
             title = method;
         }
         String scope = "Test execution";
-        if (method.equals("publicSignInControls")) {
+        if (method.equals("shouldShowSignInForm")) {
             scope = "Public page only; no login attempted";
-        } else if (method.equals("authenticatedDemoJourney")) {
+        } else if (method.equals("shouldShowDemoPromptAndAllowEditing")) {
             scope = "Authenticated recipe journey";
         }
         long duration = Math.max(0, result.getEndMillis() - result.getStartMillis());
@@ -90,7 +90,7 @@ public final class HtmlReport implements IReporter {
         card.append("<section><header><h2>").append(escape(title)).append("</h2>")
             .append(statusBadge(status)).append("</header><p>")
             .append(escape(scope)).append(" &middot; ").append(duration).append(" ms</p>");
-        if (method.equals("authenticatedDemoJourney")) card.append(phasesTable(result));
+        if (method.equals("shouldShowDemoPromptAndAllowEditing")) card.append(phasesTable(result));
         card.append(stepsTable(result));
         if (status.equals("FAIL")) {
             card.append(failureNote(result));
