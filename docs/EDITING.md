@@ -13,7 +13,9 @@ Start with `src/test/java/com/ahmedreda/flm/tests/FlmTests.java`. It describes t
 | Sign-in locators and authentication | `pages/LoginPage.java` |
 | Shared waits, clicks and text replacement | `pages/BasePage.java` |
 | Environment settings and timeout defaults | `config/TestConfig.java` and `.env.example` |
-| Encrypted private account bundle | `config/PrivateSettings.java` and `scripts/create-private-settings.ps1` |
+| Private IntelliJ environment setup | `scripts/create-intellij-run.ps1` |
+| Six-phase workflow summary | `reporting/BusinessPhases.java` |
+| Filtered browser diagnostics | `reporting/BrowserTrace.java` |
 | Chrome creation and page-load strategy | `support/BrowserFactory.java` |
 | Step titles and expected outcomes | `reporting/BusinessSteps.java` |
 | Report appearance and playback controls | `src/test/resources/report-template.html` |
@@ -26,7 +28,7 @@ Java paths above are relative to `src/test/java/com/ahmedreda/flm/`.
 
 ## Business sequence
 
-1. Open an isolated browser and sign in using process environment variables or the privately supplied encrypted bundle.
+1. Open an isolated browser and sign in using process environment variables.
 2. Open the dedicated owned recipe, reject unknown/duplicate ingredient rows, and recover known leftovers.
 3. Add flour, milk and almonds; check quantities/units and prompt absence at counts one and two.
 4. Verify the exact subscription prompt at count three and close it using Continue Demo Recipe.
@@ -46,7 +48,7 @@ The recorder is passed explicitly to the browser and login page. Capture pauses 
 
 ## Preserve these safeguards
 
-Keep credentials out of source and Git. Never commit `.flm-private/`, its encrypted data or its key. Environment settings override the local bundle; CI and explicit public-only runs ignore it. See the README for private delivery. Keep inventory validation and cleanup in `finally`; cleanup failure must fail the test. Never click Subscribe or replace explicit waits with `Thread.sleep`.
+Keep credentials out of source and Git. Never commit the private IntelliJ run XML or any credential values. The Java application reads process environment variables only. See the README for private setup. Keep inventory validation and cleanup in `finally`; cleanup failure must fail the test. Never click Subscribe or replace explicit waits with `Thread.sleep`.
 
 Quantity replacement sends selection, value and Tab in one keyboard command, avoiding a recording pause while the field is temporarily empty. `PageLoadStrategy.EAGER` waits for DOM readiness; Pages still wait for their actual controls.
 
@@ -78,4 +80,8 @@ Start a new step before the next business action. A failed assertion marks the c
 
 ## Prepare private account settings
 
-The maintainer can run `scripts/create-private-settings.ps1` after supplying the account settings as process or Windows User environment variables. It creates the encrypted data and its separate key under `.flm-private/`, and refuses to overwrite an existing bundle. Deliver both files privately. Recipients copy that folder beside `pom.xml` and run the suite. Keep the entire folder out of Git, public ZIP files and CI artifacts.
+After setting the private account environment values, the maintainer can run `scripts/create-intellij-run.ps1`. It creates `.idea/runConfigurations/FLM_Private.xml`, which IntelliJ passes as process environment variables to TestNG. The file contains plain account values, stays ignored by Git and must be shared privately. Recipients select that Run Configuration; no custom decryption code is involved.
+
+## Diagnostic trace limits
+
+`BrowserTrace` records selected action names/timings without arguments, structural control counts/states without text or values, sanitized application response routes/statuses without headers/bodies/queries, and console severity counts without messages. Authentication logs are discarded after login. Credential entry pauses capture. Retain the failure JSON before cleanup and the final trace afterward; never replace these privacy filters with raw log or DOM dumps.

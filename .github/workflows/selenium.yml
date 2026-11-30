@@ -17,7 +17,7 @@ jobs:
       FLM_EMAIL: ${{ secrets.FLM_EMAIL }}
       FLM_PASSWORD: ${{ secrets.FLM_PASSWORD }}
       FLM_RECIPE_URL: ${{ secrets.FLM_RECIPE_URL }}
-      FLM_RECIPE_NAME: ${{ vars.FLM_RECIPE_NAME }}
+      FLM_RECIPE_NAME: ${{ secrets.FLM_RECIPE_NAME || vars.FLM_RECIPE_NAME }}
       SE_AVOID_STATS: 'true'
     steps:
       - uses: actions/checkout@v4
@@ -26,6 +26,8 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
+      - name: Check report and privacy contracts without the live site
+        run: chmod +x mvnw && ./mvnw --batch-mode --no-transfer-progress -Dflm.suite=testng-framework.xml test
       - name: Run against the owned demo account
         run: chmod +x mvnw && ./mvnw --batch-mode --no-transfer-progress test
       - name: Retain HTML report and sanitized failure artifacts

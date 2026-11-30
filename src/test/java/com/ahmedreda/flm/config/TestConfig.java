@@ -2,15 +2,10 @@ package com.ahmedreda.flm.config;
 
 import java.net.URI;
 import java.time.Duration;
-import java.util.Properties;
-import java.util.Set;
 import org.testng.SkipException;
 
-/** Process settings take precedence over the optional encrypted local account bundle. */
+/** Read private account settings only from the current process environment. */
 public final class TestConfig {
-    private static final Set<String> PRIVATE_KEYS = Set.of(
-        "FLM_EMAIL", "FLM_PASSWORD", "FLM_RECIPE_URL", "FLM_RECIPE_NAME", "FLM_RUN_AUTH", "FLM_HEADLESS");
-    private Properties privateSettings;
     public static final String ORIGIN = "https://app.foodlabelmaker.com";
     // Assessment wording: keep punctuation/capitalization unchanged in this exact-text check.
     public static final String POPUP = "You are using the free demo version, Subscribe to unlock your recipe and create many more!";
@@ -30,21 +25,9 @@ public final class TestConfig {
         return !"false".equalsIgnoreCase(env("FLM_HEADLESS"));
     }
 
-    /** Read a process setting first, then an allowed setting from the private local bundle. */
+    /** Read one process environment variable; no credential files or fallback stores are loaded. */
     public String env(String key) {
-        String value = System.getenv(key);
-        if (value != null) {
-            return value;
-        }
-        // Public-only runs and CI must not read a local account bundle.
-        if (!PRIVATE_KEYS.contains(key) || "true".equalsIgnoreCase(System.getenv("CI"))
-                || "false".equalsIgnoreCase(System.getenv("FLM_RUN_AUTH"))) {
-            return "";
-        }
-        if (privateSettings == null) {
-            privateSettings = PrivateSettings.load(PrivateSettings.FOLDER);
-        }
-        return privateSettings.getProperty(key, "");
+        return System.getenv().getOrDefault(key, "");
     }
 
     /** Use the configured recipe name, or FLM Reuse when none was supplied. */
@@ -83,7 +66,7 @@ public final class TestConfig {
             throw new SkipException("AUTHENTICATED_JOURNEY_NOT_REQUESTED: public smoke is not login coverage.");
         }
         if (env("FLM_EMAIL").isBlank() || env("FLM_PASSWORD").isBlank()) {
-            throw new AssertionError("PRIVATE_ACCOUNT_BUNDLE_OR_LOGIN_ENVIRONMENT_REQUIRED");
+            throw new AssertionError("DIRECT_LOGIN_ENVIRONMENT_VARIABLES_REQUIRED");
         }
         recipeUrl();
     }

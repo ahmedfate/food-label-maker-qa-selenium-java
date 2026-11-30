@@ -15,7 +15,7 @@ import org.testng.annotations.Test;
  * Read this class first: it tells the business story. Page Objects contain the locators.
  * Free-demo rule: no subscription prompt at one/two foods; a prompt at three foods.
  * Continue Demo must allow editing. Reuse one owned recipe and remove our foods afterward.
- * Credentials come from process settings or a private encrypted bundle; reports go to target/flm-report/index.html.
+ * Credentials come from process environment variables; reports go to target/flm-report/index.html.
  */
 @Listeners(HtmlReport.class)
 public final class FlmTests {
@@ -73,7 +73,7 @@ public final class FlmTests {
             loginPage.open();
 
             // Sign in with the private account. Credential entry is not recorded.
-            artifacts.step("login_credentials_from_private_settings_no_login_capture");
+            artifacts.step("login_credentials_from_environment_no_login_capture");
             loginPage.login();
             artifacts.markAuthenticated();
 

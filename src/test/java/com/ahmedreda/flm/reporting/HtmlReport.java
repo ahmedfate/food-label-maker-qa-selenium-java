@@ -90,6 +90,7 @@ public final class HtmlReport implements IReporter {
         card.append("<section><header><h2>").append(escape(title)).append("</h2>")
             .append(statusBadge(status)).append("</header><p>")
             .append(escape(scope)).append(" &middot; ").append(duration).append(" ms</p>");
+        if (method.equals("authenticatedDemoJourney")) card.append(phasesTable(result));
         card.append(stepsTable(result));
         if (status.equals("FAIL")) {
             card.append(failureNote(result));
@@ -99,6 +100,19 @@ public final class HtmlReport implements IReporter {
         return card.toString();
     }
 
+    /** Keep six workflow phases separate from the actual TestNG test count. */
+    private String phasesTable(ITestResult result) {
+        List<RunArtifacts.Step> steps = new ArrayList<>();
+        if (result.getAttribute("flm.steps") instanceof List<?> recorded) {
+            for (Object item : recorded) if (item instanceof RunArtifacts.Step step) steps.add(step);
+        }
+        StringBuilder html = new StringBuilder("<h3>Required workflow phases</h3><p>These are phases of one journey, not additional TestNG tests. NOT RUN means no phase actions ran; INCOMPLETE means the phase stopped before all checks finished.</p><table class='phase-summary'><thead><tr><th>Phase</th><th>Result</th></tr></thead><tbody>");
+        for (BusinessPhases.Result phase : BusinessPhases.summarize(steps)) {
+            html.append("<tr><td>").append(escape(phase.name())).append("</td><td>").append(statusBadge(phase.status())).append("</td></tr>");
+        }
+        return html.append("</tbody></table><h3>Executed actions</h3>").toString();
+    }
+
     /** Show each recorded action as a numbered row with its expectation and result. */
     private String stepsTable(ITestResult result) {
         Object recorded = result.getAttribute("flm.steps");
@@ -106,7 +120,7 @@ public final class HtmlReport implements IReporter {
             return "<p class='notice'>" + emptyStepsReason(result) + "</p>";
         }
         StringBuilder table = new StringBuilder(
-            "<table><thead><tr><th>#</th><th>Action and expected result</th><th>Result</th><th>Duration</th></tr></thead><tbody>");
+            "<table class='action-steps'><thead><tr><th>#</th><th>Action and expected result</th><th>Result</th><th>Duration</th></tr></thead><tbody>");
         int number = 1;
         for (Object item : steps) {
             if (item instanceof RunArtifacts.Step step) {
@@ -126,7 +140,7 @@ public final class HtmlReport implements IReporter {
         if (result.getStatus() == ITestResult.SKIP) {
             if (error instanceof SkipException && error.getMessage() != null
                     && error.getMessage().startsWith("AUTHENTICATED_JOURNEY_NOT_REQUESTED")) {
-                return "Not executed: no authenticated run was enabled. Copy the privately supplied .flm-private folder to the project root, or configure the private environment settings and FLM_RUN_AUTH=true. An explicit FLM_RUN_AUTH=false selects public-only coverage.";
+                return "Not executed: no authenticated run was enabled. Supply FLM_EMAIL, FLM_PASSWORD and FLM_RECIPE_URL as process environment variables, and set FLM_RUN_AUTH=true. An explicit FLM_RUN_AUTH=false selects public-only coverage.";
             }
             return "Not executed. Review test selection, dependencies and configuration.";
         }
@@ -170,6 +184,9 @@ public final class HtmlReport implements IReporter {
     private String attachmentCard(RunArtifacts.Attachment attachment) {
         String path = escape(attachment.path());
         String title = escape(attachment.title());
+        if (attachment.kind().equals("trace")) {
+            return "<p><a href='" + path + "' download>" + title + "</a> - filtered Selenium JSON; not a Playwright archive.</p>";
+        }
         StringBuilder card = new StringBuilder("<details open><summary>" + title + "</summary>");
         if (attachment.kind().equals("gif")) {
             card.append("<button type='button' onclick='pauseReplay(this)'>Pause</button> ")
@@ -182,7 +199,7 @@ public final class HtmlReport implements IReporter {
 
     /** Format one result label for the report. */
     private String statusBadge(String status) {
-        return "<b class='" + escape(status) + "'>" + escape(status) + "</b>";
+        return "<b class='" + escape(status.replace(' ', '_')) + "'>" + escape(status) + "</b>";
     }
 
     /** Escape dynamic text before inserting it into HTML. */

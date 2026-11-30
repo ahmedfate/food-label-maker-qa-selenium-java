@@ -3,12 +3,15 @@ package com.ahmedreda.flm.reporting;
 import com.ahmedreda.flm.config.TestConfig;
 import java.io.IOException;
 import java.lang.reflect.Method;
+import java.lang.reflect.InvocationTargetException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import org.openqa.selenium.json.Json;
 import java.util.UUID;
 import org.openqa.selenium.Capabilities;
 import org.openqa.selenium.HasCapabilities;
@@ -57,6 +60,7 @@ public final class RunArtifacts {
     private final List<Step> steps = new ArrayList<>();
     private final List<Attachment> attachments = new ArrayList<>();
     private final FailureGif gif = new FailureGif();
+    private final BrowserTrace trace = new BrowserTrace();
     private final ITestResult testResult = Reporter.getCurrentTestResult();
     private final boolean recordingEnabled = !"false".equalsIgnoreCase(new TestConfig().env("FLM_FAILURE_GIF"));
 
@@ -78,16 +82,26 @@ public final class RunArtifacts {
 
     /** Connect this browser to screenshot capture while keeping the original driver for images. */
     public WebDriver observe(WebDriver browser) {
-        if (!recordingEnabled) {
-            return browser;
-        }
         rawBrowser = browser;
-        gif.start(browser);
+        if (recordingEnabled) gif.start(browser);
         WebDriverListener listener = new WebDriverListener() {
-            /** Check whether a safe frame can be captured after a browser command. */
+            /** Time actions without reading their arguments. */
+            @Override
+            public void beforeAnyCall(Object target, Method method, Object[] args) {
+                if (!capturePaused) trace.beforeAction(method.getName());
+            }
+
+            /** Record safe action metadata and sample a browser frame. */
             @Override
             public void afterAnyCall(Object target, Method method, Object[] args, Object result) {
+                if (!capturePaused) trace.afterAction(method.getName(), stepName(), true);
                 captureAfterBrowserAction(method.getName());
+            }
+
+            /** Keep only the action name and outcome when a browser command fails. */
+            @Override
+            public void onError(Object target, Method method, Object[] args, InvocationTargetException error) {
+                if (!capturePaused) trace.afterAction(method.getName(), stepName(), false);
             }
         };
         return new EventFiringDecorator<WebDriver>(listener).decorate(browser);
@@ -123,7 +137,20 @@ public final class RunArtifacts {
 
     /** Allow authenticated-page evidence after login has succeeded. */
     public void markAuthenticated() {
+        trace.discardAuthenticationLogs(rawBrowser);
         authenticated = true;
+    }
+
+    /** A stable report key identifies the current action without account data. */
+    private String stepName() {
+        return currentStep == null ? "browser_start" : currentStep.name;
+    }
+
+    /** Capture diagnostics only after login or during the empty public-form test. */
+    private void captureDiagnostics() {
+        if (!capturePaused && (authenticated || testName.equals("publicSignInControls"))) {
+            trace.capture(rawBrowser, stepName());
+        }
     }
 
     /** Capture the validated recipe after login and the ingredient inventory check. */
@@ -184,6 +211,7 @@ public final class RunArtifacts {
     /** Mark a still-running step as passed when its actions finish. */
     private void completeCurrentStep() {
         if (currentStep != null && currentStep.status.equals("RUNNING")) {
+            if (!currentStep.name.equals("close_browser")) captureDiagnostics();
             currentStep.end("PASS");
         }
     }
@@ -208,12 +236,14 @@ public final class RunArtifacts {
 
     /** Save failure evidence before cleanup; never capture a filled sign-in form. */
     public void screenshotOnFailure(WebDriver browser, String label, boolean emptyPublicForm) {
-        if (browser == null || (!authenticated && !emptyPublicForm)) {
-            return;
+        if (browser != null && (authenticated || emptyPublicForm)) {
+            captureDiagnostics();
+            saveScreenshot(browser, label);
+            captureFrame("FAILURE: " + label);
+            saveGif(label, "Failure replay: " + label);
         }
-        saveScreenshot(browser, label);
-        captureFrame("FAILURE: " + label);
-        saveGif(label, "Failure replay: " + label);
+        // Preserve this state before cleanup changes the recipe, even if images are unavailable.
+        writeTraceFile(artifactFilename(label, "json"), "Diagnostic trace before cleanup");
     }
 
     /** Save the current browser image and link it to this test result. */
@@ -273,14 +303,36 @@ public final class RunArtifacts {
         writeActionTimeline();
     }
 
+    /** Serialize step results and filtered browser evidence; never include command arguments. */
+    private String traceJson() {
+        List<Map<String, Object>> results = new ArrayList<>();
+        for (Step step : steps) {
+            results.add(Map.of("key", step.name, "status", step.status, "durationMs", step.durationMs));
+        }
+        return "{\"kind\":\"selenium-diagnostic-trace\",\"test\":\"" + testName
+            + "\",\"environment\":" + environment + ",\"events\":[" + String.join(",", events)
+            + "],\"steps\":" + new Json().toJson(results) + ",\"diagnostics\":" + trace.toJson() + "}\n";
+    }
+
+    /** Save a separate failure trace before cleanup can change the page. */
+    private void writeTraceFile(String filename, String title) {
+        try {
+            Path folder = REPORT_FOLDER.resolve("traces");
+            Files.createDirectories(folder);
+            Files.writeString(folder.resolve(filename), traceJson());
+            attachments.add(new Attachment(title, "traces/" + filename, "trace"));
+        } catch (IOException error) {
+            throw new AssertionError("ACTION_TRACE_WRITE_FAILED");
+        }
+    }
+
     /** Write step events and safe browser metadata as JSON. */
     private void writeActionTimeline() {
         try {
             Path folder = REPORT_FOLDER.resolve("traces");
             Files.createDirectories(folder);
-            String json = "{\"kind\":\"sanitized-action-trace\",\"test\":\"" + testName
-                + "\",\"environment\":" + environment + ",\"events\":[" + String.join(",", events) + "]}\n";
-            Files.writeString(folder.resolve(testName + ".json"), json);
+            Files.writeString(folder.resolve(testName + ".json"), traceJson());
+            attachments.add(new Attachment("Selenium diagnostic trace (JSON)", "traces/" + testName + ".json", "trace"));
         } catch (IOException unavailableFile) {
             throw new AssertionError("ACTION_TRACE_WRITE_FAILED");
         }

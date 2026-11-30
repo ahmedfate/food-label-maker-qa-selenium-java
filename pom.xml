@@ -6,6 +6,7 @@
   <version>1.0.0</version>
   <properties>
     <maven.compiler.release>17</maven.compiler.release>
+    <flm.suite>testng.xml</flm.suite>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <selenium.version>4.54.0</selenium.version>
     <testng.version>7.11.0</testng.version>
@@ -37,7 +38,7 @@
         <version>3.5.4</version>
         <configuration>
           <suiteXmlFiles>
-            <suiteXmlFile>testng.xml</suiteXmlFile>
+            <suiteXmlFile>${flm.suite}</suiteXmlFile>
           </suiteXmlFiles>
           <trimStackTrace>true</trimStackTrace>
           <properties>

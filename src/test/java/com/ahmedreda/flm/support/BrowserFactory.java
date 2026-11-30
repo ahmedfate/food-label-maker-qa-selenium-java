@@ -4,11 +4,14 @@ import com.ahmedreda.flm.config.TestConfig;
 import com.ahmedreda.flm.reporting.RunArtifacts;
 import java.io.File;
 import java.time.Duration;
+import java.util.logging.Level;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.PageLoadStrategy;
 import org.openqa.selenium.chrome.ChromeDriver;
 import org.openqa.selenium.chrome.ChromeDriverService;
 import org.openqa.selenium.chrome.ChromeOptions;
+import org.openqa.selenium.logging.LogType;
+import org.openqa.selenium.logging.LoggingPreferences;
 
 /** Creates one isolated Chrome session per test. No saved personal browser profile is imported. */
 public final class BrowserFactory {
@@ -22,6 +25,11 @@ public final class BrowserFactory {
             options.addArguments("--headless=new");
         }
         options.addArguments("--window-size=1440,1000");
+        // Only filtered diagnostics are saved; raw browser/network logs are never written.
+        LoggingPreferences logs = new LoggingPreferences();
+        logs.enable(LogType.BROWSER, Level.ALL);
+        logs.enable(LogType.PERFORMANCE, Level.ALL);
+        options.setCapability("goog:loggingPrefs", logs);
         // Wait for DOM readiness, then let the Pages wait for their actual controls.
         // Unrelated slow images/analytics must not fail an otherwise usable sign-in form.
         options.setPageLoadStrategy(PageLoadStrategy.EAGER);
